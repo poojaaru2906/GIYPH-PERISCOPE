@@ -10,6 +10,25 @@
   <body>
     <main class="canvas-shell">
       <canvas id="periscope-canvas" aria-label="Glyph Periscope 2D canvas"></canvas>
+      <header class="site-header">
+        <p class="eyebrow">Glyph Periscope / Field 01</p>
+        <h1>Sandstone Courtyard</h1>
+        <p class="subtitle">
+          A quiet survey of carved monuments, observation terraces, and signals
+          preserved in stone.
+        </p>
+      </header>
+      <p class="interaction-hint">Select a marked observation point</p>
+      <aside class="observation-card" aria-live="polite">
+        <p class="observation-card__label">Current observation</p>
+        <h2 class="observation-card__title" id="observation-title">
+          Courtyard overview
+        </h2>
+        <p class="observation-card__copy" id="observation-copy">
+          Three monoliths stand within the eastern light. Select a marker to
+          examine its engraved record.
+        </p>
+      </aside>
     </main>
     <script type="module" src="./src/main.js"></script>
   </body>

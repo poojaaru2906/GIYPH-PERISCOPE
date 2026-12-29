@@ -2,34 +2,318 @@ export class GridScene {
   resize(width, height) {
     this.width = width;
     this.height = height;
+    this.targets = this.createTargets(width, height);
   }
 
   render(context, width, height) {
     context.clearRect(0, 0, width, height);
-    context.fillStyle = "#071019";
+    this.drawAtmosphere(context, width, height);
+    this.drawDistantArchitecture(context, width, height);
+    this.drawCourtyard(context, width, height);
+    this.drawPlatforms(context, width, height);
+    this.drawMonoliths(context, width, height);
+    this.drawAmbientDetails(context, width, height);
+  }
+
+  createTargets(width, height) {
+    const scale = Math.min(1.15, Math.max(0.72, width / 1050));
+    const baseY = height * 0.69;
+    return [
+      {
+        id: "sun-gate",
+        title: "The Sun Gate",
+        copy: "A north-facing marker records the first light, with a split-circle glyph worn nearly smooth.",
+        x: width * 0.31,
+        y: baseY - 112 * scale,
+        radius: 24 * scale,
+      },
+      {
+        id: "keeper",
+        title: "The Keeper",
+        copy: "A central monolith is framed by twin ledges; its repeating seal suggests a measured passage.",
+        x: width * 0.54,
+        y: baseY - 162 * scale,
+        radius: 24 * scale,
+      },
+      {
+        id: "echo",
+        title: "The Echo Wall",
+        copy: "Parallel cuts on the eastern face produce a field record of sound, shadow, and returning light.",
+        x: width * 0.78,
+        y: baseY - 88 * scale,
+        radius: 24 * scale,
+      },
+    ];
+  }
+
+  drawAtmosphere(context, width, height) {
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#b96f42");
+    sky.addColorStop(0.48, "#d8a06b");
+    sky.addColorStop(1, "#5f3929");
+    context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
+    const glow = context.createRadialGradient(
+      width * 0.72,
+      height * 0.22,
+      10,
+      width * 0.72,
+      height * 0.22,
+      width * 0.42,
+    );
+    glow.addColorStop(0, "rgba(255, 224, 165, 0.72)");
+    glow.addColorStop(0.45, "rgba(255, 190, 122, 0.16)");
+    glow.addColorStop(1, "rgba(255, 190, 122, 0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+
+    context.fillStyle = "rgba(78, 43, 31, 0.16)";
+    context.beginPath();
+    context.arc(width * 0.72, height * 0.22, Math.min(width, height) * 0.075, 0, Math.PI * 2);
+    context.fill();
+
+    const haze = context.createLinearGradient(0, height * 0.42, 0, height * 0.72);
+    haze.addColorStop(0, "rgba(255, 223, 180, 0)");
+    haze.addColorStop(0.55, "rgba(255, 223, 180, 0.22)");
+    haze.addColorStop(1, "rgba(255, 223, 180, 0)");
+    context.fillStyle = haze;
+    context.fillRect(0, height * 0.42, width, height * 0.3);
+  }
+
+  drawDistantArchitecture(context, width, height) {
+    const horizon = height * 0.53;
+    context.fillStyle = "#7a4936";
+    context.beginPath();
+    context.moveTo(0, horizon + 8);
+    context.lineTo(width * 0.13, horizon - 30);
+    context.lineTo(width * 0.21, horizon - 14);
+    context.lineTo(width * 0.31, horizon - 62);
+    context.lineTo(width * 0.46, horizon - 18);
+    context.lineTo(width * 0.61, horizon - 46);
+    context.lineTo(width * 0.75, horizon - 10);
+    context.lineTo(width * 0.88, horizon - 38);
+    context.lineTo(width, horizon - 4);
+    context.lineTo(width, height);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#523129";
+    context.fillRect(width * 0.08, horizon - 70, width * 0.18, 72);
+    context.fillRect(width * 0.73, horizon - 92, width * 0.17, 94);
+    context.fillStyle = "#39251f";
+    context.fillRect(width * 0.13, horizon - 48, width * 0.055, 50);
+    context.fillRect(width * 0.77, horizon - 67, width * 0.065, 69);
+  }
+
+  drawCourtyard(context, width, height) {
+    const horizon = height * 0.53;
+    const floor = context.createLinearGradient(0, horizon, 0, height);
+    floor.addColorStop(0, "#a86f4d");
+    floor.addColorStop(0.55, "#8d5940");
+    floor.addColorStop(1, "#553426");
+    context.fillStyle = floor;
+    context.beginPath();
+    context.moveTo(0, horizon);
+    context.lineTo(width, horizon);
+    context.lineTo(width, height);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+
+    context.strokeStyle = "rgba(58, 35, 28, 0.22)";
     context.lineWidth = 1;
-    context.strokeStyle = "rgba(94, 234, 212, 0.10)";
-    context.beginPath();
-
-    const gridSize = 48;
-    for (let x = gridSize; x < width; x += gridSize) {
-      context.moveTo(x + 0.5, 0);
-      context.lineTo(x + 0.5, height);
+    for (let i = 1; i < 9; i += 1) {
+      const y = horizon + ((height - horizon) * i) / 9;
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(width, y);
+      context.stroke();
     }
-    for (let y = gridSize; y < height; y += gridSize) {
-      context.moveTo(0, y + 0.5);
-      context.lineTo(width, y + 0.5);
+    for (let i = -8; i <= 8; i += 1) {
+      context.beginPath();
+      context.moveTo(width * 0.5 + i * width * 0.035, horizon);
+      context.lineTo(width * 0.5 + i * width * 0.12, height);
+      context.stroke();
     }
-    context.stroke();
+  }
 
-    context.strokeStyle = "rgba(94, 234, 212, 0.32)";
-    context.beginPath();
-    context.moveTo(width / 2, 0);
-    context.lineTo(width / 2, height);
-    context.moveTo(0, height / 2);
-    context.lineTo(width, height / 2);
-    context.stroke();
+  drawPlatforms(context, width, height) {
+    const scale = Math.min(1.15, Math.max(0.72, width / 1050));
+    const baseY = height * 0.69;
+    const platforms = [
+      { x: width * 0.31, width: 180 * scale, height: 22 * scale },
+      { x: width * 0.54, width: 220 * scale, height: 26 * scale },
+      { x: width * 0.78, width: 160 * scale, height: 20 * scale },
+    ];
+
+    for (const platform of platforms) {
+      context.fillStyle = "#4c3027";
+      context.fillRect(
+        platform.x - platform.width / 2,
+        baseY,
+        platform.width,
+        platform.height,
+      );
+      context.fillStyle = "#bb8058";
+      context.fillRect(
+        platform.x - platform.width / 2 - 8 * scale,
+        baseY - 8 * scale,
+        platform.width + 16 * scale,
+        10 * scale,
+      );
+      context.strokeStyle = "rgba(255, 221, 175, 0.28)";
+      context.beginPath();
+      context.moveTo(platform.x - platform.width / 2, baseY - 8 * scale);
+      context.lineTo(platform.x + platform.width / 2, baseY - 8 * scale);
+      context.stroke();
+    }
+
+    context.fillStyle = "#59372b";
+    context.fillRect(width * 0.06, baseY + 42 * scale, width * 0.88, 12 * scale);
+  }
+
+  drawMonoliths(context, width, height) {
+    const scale = Math.min(1.15, Math.max(0.72, width / 1050));
+    const baseY = height * 0.69;
+    const monoliths = [
+      { x: width * 0.31, w: 74 * scale, h: 178 * scale, lean: -0.03, glyph: "sun" },
+      { x: width * 0.54, w: 92 * scale, h: 244 * scale, lean: 0.015, glyph: "keeper" },
+      { x: width * 0.78, w: 68 * scale, h: 158 * scale, lean: 0.04, glyph: "echo" },
+    ];
+
+    for (const monolith of monoliths) {
+      context.save();
+      context.translate(monolith.x, baseY);
+      context.rotate(monolith.lean);
+      context.fillStyle = "#6f4432";
+      context.fillRect(-monolith.w / 2 + 7, -monolith.h, monolith.w, monolith.h);
+      context.fillStyle = "#bc8055";
+      context.beginPath();
+      context.moveTo(-monolith.w / 2, -monolith.h);
+      context.lineTo(monolith.w * 0.34, -monolith.h - 12 * scale);
+      context.lineTo(monolith.w / 2, -monolith.h + 5);
+      context.lineTo(monolith.w / 2, 0);
+      context.lineTo(-monolith.w / 2, 0);
+      context.closePath();
+      context.fill();
+
+      context.fillStyle = "rgba(67, 39, 29, 0.22)";
+      context.fillRect(monolith.w * 0.18, -monolith.h + 18 * scale, monolith.w * 0.18, monolith.h - 20 * scale);
+      this.drawGlyph(context, monolith.glyph, monolith.w, monolith.h, scale);
+      context.restore();
+    }
+  }
+
+  drawGlyph(context, glyph, width, height, scale) {
+    const glyphY = -height * 0.58;
+    context.save();
+    context.strokeStyle = "#4c3027";
+    context.fillStyle = "#4c3027";
+    context.lineWidth = 2.2 * scale;
+    context.lineCap = "round";
+
+    if (glyph === "sun") {
+      context.beginPath();
+      context.arc(0, glyphY, 15 * scale, 0, Math.PI * 2);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, glyphY - 24 * scale);
+      context.lineTo(0, glyphY - 32 * scale);
+      context.moveTo(0, glyphY + 24 * scale);
+      context.lineTo(0, glyphY + 32 * scale);
+      context.moveTo(-24 * scale, glyphY);
+      context.lineTo(-32 * scale, glyphY);
+      context.moveTo(24 * scale, glyphY);
+      context.lineTo(32 * scale, glyphY);
+      context.stroke();
+    } else if (glyph === "keeper") {
+      context.beginPath();
+      context.moveTo(-16 * scale, glyphY - 26 * scale);
+      context.lineTo(16 * scale, glyphY - 26 * scale);
+      context.lineTo(22 * scale, glyphY);
+      context.lineTo(0, glyphY + 28 * scale);
+      context.lineTo(-22 * scale, glyphY);
+      context.closePath();
+      context.stroke();
+      context.beginPath();
+      context.moveTo(-10 * scale, glyphY - 8 * scale);
+      context.lineTo(10 * scale, glyphY - 8 * scale);
+      context.moveTo(0, glyphY - 18 * scale);
+      context.lineTo(0, glyphY + 18 * scale);
+      context.stroke();
+    } else {
+      for (let i = -2; i <= 2; i += 1) {
+        context.beginPath();
+        context.moveTo(-18 * scale, glyphY + i * 11 * scale);
+        context.lineTo(18 * scale, glyphY + i * 11 * scale);
+        context.stroke();
+      }
+      context.beginPath();
+      context.moveTo(0, glyphY - 30 * scale);
+      context.lineTo(0, glyphY + 30 * scale);
+      context.stroke();
+    }
+
+    context.restore();
+  }
+
+  drawAmbientDetails(context, width, height) {
+    const time = performance.now() * 0.00008;
+    context.fillStyle = "rgba(255, 224, 177, 0.42)";
+    for (let i = 0; i < 18; i += 1) {
+      const x = (Math.sin(i * 91.7 + time) * 0.5 + 0.5) * width;
+      const y = height * (0.48 + ((i * 37) % 31) / 100);
+      context.beginPath();
+      context.arc(x, y, i % 3 === 0 ? 1.3 : 0.7, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    for (const target of this.targets || []) {
+      const active = target.id === this.activeTarget;
+      const hover = target.id === this.hoveredTarget;
+      const radius = target.radius * (active ? 1.18 : hover ? 1.08 : 1);
+      context.save();
+      context.strokeStyle = active
+        ? "#fff2d6"
+        : hover
+          ? "rgba(255, 242, 214, 0.9)"
+          : "rgba(255, 232, 190, 0.68)";
+      context.fillStyle = active
+        ? "rgba(255, 242, 214, 0.18)"
+        : "rgba(38, 22, 15, 0.28)";
+      context.lineWidth = active ? 2 : 1;
+      context.beginPath();
+      context.arc(target.x, target.y, radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.beginPath();
+      context.moveTo(target.x - 5, target.y);
+      context.lineTo(target.x + 5, target.y);
+      context.moveTo(target.x, target.y - 5);
+      context.lineTo(target.x, target.y + 5);
+      context.stroke();
+      context.restore();
+    }
+  }
+
+  setPointer(x, y) {
+    this.hoveredTarget =
+      this.targets?.find(
+        (target) =>
+          Math.hypot(x - target.x, y - target.y) <= target.radius * 1.45,
+      )?.id ?? null;
+    return this.hoveredTarget;
+  }
+
+  selectPointer(x, y) {
+    const target = this.targets?.find(
+      (item) => Math.hypot(x - item.x, y - item.y) <= item.radius * 1.45,
+    );
+    if (target) {
+      this.activeTarget = target.id;
+    }
+    return target ?? null;
   }
 }
