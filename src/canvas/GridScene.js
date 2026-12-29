@@ -1,10 +1,17 @@
 export class GridScene {
+  constructor(onSentryStateChange = null) {
+    this.onSentryStateChange = onSentryStateChange;
+    this.sentries = [];
+    this.observerPosition = null;
+  }
+
   resize(width, height) {
     this.width = width;
     this.height = height;
     this.targets = this.createTargets(width, height);
     const previousComponents = this.components;
     this.components = this.createComponents(width, height);
+    this.resizeSentries();
     for (const component of this.components) {
       const previous = previousComponents?.find(
         (item) => item.id === component.id,
@@ -19,13 +26,16 @@ export class GridScene {
     this.selectedComponent ||= "prism";
   }
 
-  render(context, width, height) {
+  render(context, width, height, deltaTime = 0) {
     context.clearRect(0, 0, width, height);
+    this.updateSentries(deltaTime);
     this.drawAtmosphere(context, width, height);
     this.drawDistantArchitecture(context, width, height);
     this.drawCourtyard(context, width, height);
     this.drawPlatforms(context, width, height);
     this.drawMonoliths(context, width, height);
+    this.drawSentryRoutes(context, width, height);
+    this.drawSentries(context, width, height);
     this.drawPeriscope(context, width, height);
     this.drawAmbientDetails(context, width, height);
   }
@@ -78,6 +88,227 @@ export class GridScene {
         surfaceAngle: 0,
       },
     ];
+  }
+
+  resizeSentries() {
+    const previousSentries = this.sentries;
+    const scale = Math.min(1.1, Math.max(0.68, this.width / 1050));
+    this.sentries = [
+      {
+        id: "sentry-north",
+        name: "North Watch",
+        route: [
+          { x: 0.19, y: 0.52 },
+          { x: 0.36, y: 0.52 },
+          { x: 0.36, y: 0.60 },
+          { x: 0.19, y: 0.60 },
+        ],
+        routeIndex: 0,
+        progress: 0,
+        speed: 0.032,
+        range: 145 * scale,
+        halfAngle: 38,
+        heading: 0,
+        detected: false,
+      },
+      {
+        id: "sentry-east",
+        name: "East Watch",
+        route: [
+          { x: 0.66, y: 0.55 },
+          { x: 0.82, y: 0.55 },
+          { x: 0.82, y: 0.63 },
+          { x: 0.66, y: 0.63 },
+        ],
+        routeIndex: 1,
+        progress: 0,
+        speed: 0.026,
+        range: 125 * scale,
+        halfAngle: 34,
+        heading: Math.PI,
+        detected: false,
+      },
+    ];
+
+    for (const sentry of this.sentries) {
+      const previous = previousSentries.find((item) => item.id === sentry.id);
+      if (previous) {
+        sentry.routeIndex = previous.routeIndex;
+        sentry.progress = previous.progress;
+        sentry.heading = previous.heading;
+      }
+      this.positionSentry(sentry);
+    }
+  }
+
+  positionSentry(sentry) {
+    const from = sentry.route[sentry.routeIndex];
+    const to = sentry.route[(sentry.routeIndex + 1) % sentry.route.length];
+    sentry.x =
+      (from.x + (to.x - from.x) * sentry.progress) * this.width;
+    sentry.y =
+      (from.y + (to.y - from.y) * sentry.progress) * this.height;
+  }
+
+  updateSentries(deltaTime) {
+    if (!this.sentries.length) {
+      return;
+    }
+
+    const seconds = Math.min(0.05, Math.max(0, deltaTime / 1000));
+    let changed = false;
+    for (const sentry of this.sentries) {
+      sentry.progress += sentry.speed * seconds;
+      while (sentry.progress >= 1) {
+        sentry.progress -= 1;
+        sentry.routeIndex =
+          (sentry.routeIndex + 1) % sentry.route.length;
+      }
+
+      const from = sentry.route[sentry.routeIndex];
+      const to = sentry.route[(sentry.routeIndex + 1) % sentry.route.length];
+      const dx = (to.x - from.x) * this.width;
+      const dy = (to.y - from.y) * this.height;
+      sentry.heading = Math.atan2(dy, dx);
+      this.positionSentry(sentry);
+
+      const detected = this.isObserverDetected(sentry);
+      if (detected !== sentry.detected) {
+        sentry.detected = detected;
+        changed = true;
+      }
+    }
+
+    if (changed && this.onSentryStateChange) {
+      this.onSentryStateChange(this.getSentrySnapshot());
+    }
+  }
+
+  isObserverDetected(sentry) {
+    if (!this.observerPosition) {
+      return false;
+    }
+    const dx = this.observerPosition.x - sentry.x;
+    const dy = this.observerPosition.y - sentry.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > sentry.range) {
+      return false;
+    }
+    const relativeAngle = Math.atan2(dy, dx);
+    const difference = this.normalizeAngle(
+      ((relativeAngle - sentry.heading) * 180) / Math.PI,
+    );
+    return Math.abs(difference) <= sentry.halfAngle;
+  }
+
+  setObserverPosition(x, y) {
+    this.observerPosition =
+      Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  }
+
+  getSentrySnapshot() {
+    return this.sentries.map((sentry) => ({
+      id: sentry.id,
+      name: sentry.name,
+      detected: sentry.detected,
+      routeIndex: sentry.routeIndex,
+      heading: sentry.heading,
+    }));
+  }
+
+  drawSentryRoutes(context) {
+    context.save();
+    context.setLineDash([8, 7]);
+    context.lineWidth = 1.5;
+    context.strokeStyle = "rgba(255, 239, 211, 0.34)";
+    for (const sentry of this.sentries) {
+      context.beginPath();
+      sentry.route.forEach((point, index) => {
+        const x = point.x * this.width;
+        const y = point.y * this.height;
+        if (index === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      });
+      context.closePath();
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  drawSentries(context) {
+    const scale = Math.min(1.1, Math.max(0.68, this.width / 1050));
+    context.save();
+    for (const sentry of this.sentries) {
+      context.save();
+      const direction = { x: Math.cos(sentry.heading), y: Math.sin(sentry.heading) };
+      const side = { x: -direction.y, y: direction.x };
+      const coneLength = sentry.range;
+      const coneHalfWidth =
+        Math.tan((sentry.halfAngle * Math.PI) / 180) * coneLength;
+      const endCenter = {
+        x: sentry.x + direction.x * coneLength,
+        y: sentry.y + direction.y * coneLength,
+      };
+      const left = {
+        x: endCenter.x + side.x * coneHalfWidth,
+        y: endCenter.y + side.y * coneHalfWidth,
+      };
+      const right = {
+        x: endCenter.x - side.x * coneHalfWidth,
+        y: endCenter.y - side.y * coneHalfWidth,
+      };
+
+      const zone = context.createLinearGradient(
+        sentry.x,
+        sentry.y,
+        endCenter.x,
+        endCenter.y,
+      );
+      zone.addColorStop(
+        0,
+        sentry.detected
+          ? "rgba(239, 68, 68, 0.34)"
+          : "rgba(251, 146, 60, 0.18)",
+      );
+      zone.addColorStop(1, "rgba(251, 146, 60, 0.03)");
+      context.fillStyle = zone;
+      context.beginPath();
+      context.moveTo(sentry.x, sentry.y);
+      context.lineTo(left.x, left.y);
+      context.lineTo(right.x, right.y);
+      context.closePath();
+      context.fill();
+
+      context.strokeStyle = sentry.detected
+        ? "rgba(254, 202, 202, 0.98)"
+        : "rgba(251, 146, 60, 0.72)";
+      context.lineWidth = sentry.detected ? 2.4 : 1.4;
+      context.beginPath();
+      context.moveTo(sentry.x, sentry.y);
+      context.lineTo(left.x, left.y);
+      context.moveTo(sentry.x, sentry.y);
+      context.lineTo(right.x, right.y);
+      context.stroke();
+
+      context.translate(sentry.x, sentry.y);
+      context.rotate(sentry.heading);
+      context.fillStyle = sentry.detected ? "#ef4444" : "#f59e0b";
+      context.strokeStyle = "#fff1d6";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(13 * scale, 0);
+      context.lineTo(-9 * scale, 9 * scale);
+      context.lineTo(-5 * scale, 0);
+      context.lineTo(-9 * scale, -9 * scale);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.restore();
+    }
+    context.restore();
   }
 
   createTargets(width, height) {

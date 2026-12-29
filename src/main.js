@@ -6,9 +6,24 @@ if (!(canvas instanceof HTMLCanvasElement)) {
   throw new Error("Periscope canvas was not found.");
 }
 
+const sentryStatus = document.querySelector("#sentry-status");
+let scene;
+
+function updateSentryStatus(snapshot) {
+  if (!sentryStatus) {
+    return;
+  }
+  const detected = snapshot.filter((sentry) => sentry.detected);
+  sentryStatus.textContent = detected.length
+    ? `${detected.map((sentry) => sentry.name).join(", ")} detected`
+    : "North Watch / East Watch · routes clear";
+  sentryStatus.classList.toggle("is-detected", detected.length > 0);
+}
+
+scene = new GridScene(updateSentryStatus);
 const runtime = new CanvasRuntime({
   canvas,
-  scene: new GridScene(),
+  scene,
 });
 
 runtime.init();
@@ -92,6 +107,7 @@ function updateComponentStatus() {
 
 canvas.addEventListener("pointermove", (event) => {
   const point = canvasPoint(event);
+  runtime.scene.setObserverPosition(point.x, point.y);
   if (pointerState?.pointerId === event.pointerId) {
     const component = runtime.scene.dragComponent(point.x);
     if (component) {
@@ -130,6 +146,7 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("pointerleave", () => {
   if (!pointerState) {
     runtime.scene.setPointer(-1, -1);
+    runtime.scene.setObserverPosition(null, null);
   }
   canvas.style.cursor = "default";
 });
@@ -156,6 +173,7 @@ canvas.addEventListener("pointerup", (event) => {
 
 canvas.addEventListener("pointercancel", () => {
   runtime.scene.endComponentDrag();
+  runtime.scene.setObserverPosition(null, null);
   pointerState = null;
   canvas.style.cursor = "default";
 });
