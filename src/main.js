@@ -40,7 +40,11 @@ function updateComponentStatus() {
     return;
   }
   componentStatus.textContent =
-    `${component.label} selected · ${Math.round(component.rotation)}°`;
+    `${component.label} selected · ${Math.round(component.rotation)}° · ${
+      runtime.scene.isNetworkAligned()
+        ? "Optical network aligned"
+        : "Beam out of alignment"
+    }`;
   componentButtons.forEach((button) => {
     button.setAttribute(
       "aria-pressed",
@@ -146,9 +150,12 @@ canvas.addEventListener("keydown", (event) => {
   const step = event.shiftKey ? 15 : 5;
 
   if (event.key.toLowerCase() === "r") {
-    runtime.scene.adjustComponent(runtime.scene.selectedComponent, -runtime.scene.components.find(
-      (component) => component.id === runtime.scene.selectedComponent,
-    ).rotation);
+    const component = runtime.scene.components.find(
+      (item) => item.id === runtime.scene.selectedComponent,
+    );
+    if (component) {
+      runtime.scene.adjustComponent(component.id, -component.rotation);
+    }
   } else {
     runtime.scene.adjustComponent(
       runtime.scene.selectedComponent,

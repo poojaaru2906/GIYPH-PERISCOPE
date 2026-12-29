@@ -252,28 +252,186 @@ export class GridScene {
 
   drawPeriscope(context, width, height) {
     const scale = Math.min(1.1, Math.max(0.68, width / 1050));
-    const centerX = width * 0.54;
-    const centerY = height * 0.34;
     const prism = this.components?.find((component) => component.id === "prism");
     const mirror = this.components?.find((component) => component.id === "mirror");
     const eyepiece = this.components?.find(
       (component) => component.id === "eyepiece",
     );
 
-    context.save();
-    context.strokeStyle = "rgba(255, 224, 178, 0.48)";
-    context.lineWidth = 3 * scale;
-    context.beginPath();
-    context.moveTo(mirror.x + 24 * scale, mirror.y);
-    context.lineTo(prism.x - 34 * scale, prism.y);
-    context.moveTo(prism.x + 34 * scale, prism.y);
-    context.lineTo(eyepiece.x - 24 * scale, eyepiece.y);
-    context.stroke();
-    context.restore();
-
+    this.drawOpticalNetwork(context, mirror, prism, eyepiece, scale);
+    this.drawComponentStalk(context, mirror, scale);
+    this.drawComponentStalk(context, prism, scale);
+    this.drawComponentStalk(context, eyepiece, scale);
     this.drawComponent(context, mirror, scale, "mirror");
     this.drawComponent(context, prism, scale, "prism");
     this.drawComponent(context, eyepiece, scale, "eyepiece");
+  }
+
+  drawComponentStalk(context, component, scale) {
+    if (!component) {
+      return;
+    }
+
+    const stalkWidth = 7 * scale;
+    const stalkTop = component.y + component.radius * 0.72;
+    const stalkBottom = component.y + 66 * scale;
+    context.save();
+    context.strokeStyle = "rgba(255, 224, 178, 0.52)";
+    context.fillStyle = "rgba(62, 38, 29, 0.88)";
+    context.lineWidth = 2 * scale;
+    context.beginPath();
+    context.moveTo(component.x - stalkWidth / 2, stalkTop);
+    context.lineTo(component.x - stalkWidth / 2, stalkBottom);
+    context.lineTo(component.x + stalkWidth / 2, stalkBottom);
+    context.lineTo(component.x + stalkWidth / 2, stalkTop);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    context.beginPath();
+    context.ellipse(
+      component.x,
+      stalkBottom,
+      24 * scale,
+      7 * scale,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  drawOpticalNetwork(context, mirror, prism, eyepiece, scale) {
+    if (!mirror || !prism || !eyepiece) {
+      return;
+    }
+
+    const mirrorAngle = mirror.rotation * (Math.PI / 180);
+    const prismAngle = prism.rotation * (Math.PI / 180);
+    const sourceX = mirror.x - 76 * scale;
+    const sourceY = mirror.y + 9 * scale;
+    const mirrorOut = {
+      x: mirror.x + 34 * scale,
+      y: mirror.y + Math.sin(mirrorAngle) * 18 * scale,
+    };
+    const prismOut = {
+      x: prism.x + 34 * scale,
+      y: prism.y + Math.sin(prismAngle) * 24 * scale,
+    };
+    const eyeIn = {
+      x: eyepiece.x - 24 * scale,
+      y: eyepiece.y + Math.sin(eyepiece.rotation * (Math.PI / 180)) * 18 * scale,
+    };
+    const aligned =
+      Math.abs(mirror.rotation) <= 45 &&
+      Math.abs(prism.rotation) <= 45 &&
+      Math.abs(eyepiece.rotation) <= 45 &&
+      Math.abs(mirror.rotation - prism.rotation) <= 45 &&
+      Math.abs(prism.rotation - eyepiece.rotation) <= 45;
+
+    context.save();
+    context.lineCap = "round";
+    context.lineWidth = 3.2 * scale;
+    context.strokeStyle = aligned
+      ? "rgba(110, 240, 226, 0.92)"
+      : "rgba(255, 173, 91, 0.72)";
+    context.setLineDash(aligned ? [] : [7 * scale, 7 * scale]);
+
+    context.beginPath();
+    context.moveTo(sourceX, sourceY);
+    context.lineTo(mirror.x - 24 * scale, mirror.y);
+    context.moveTo(mirrorOut.x, mirrorOut.y);
+    context.lineTo(prism.x - 34 * scale, prism.y);
+    context.moveTo(prismOut.x, prismOut.y);
+    context.lineTo(eyeIn.x, eyeIn.y);
+    context.stroke();
+    context.setLineDash([]);
+
+    context.fillStyle = "#fff2d6";
+    context.beginPath();
+    context.arc(sourceX, sourceY, 5 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "rgba(255, 242, 214, 0.72)";
+    context.beginPath();
+    context.arc(sourceX, sourceY, 10 * scale, 0, Math.PI * 2);
+    context.stroke();
+
+    this.drawDirectionArrow(
+      context,
+      sourceX,
+      sourceY,
+      mirror.x - 24 * scale,
+      mirror.y,
+      scale,
+    );
+    this.drawDirectionArrow(
+      context,
+      mirrorOut.x,
+      mirrorOut.y,
+      prism.x - 34 * scale,
+      prism.y,
+      scale,
+    );
+    this.drawDirectionArrow(
+      context,
+      prismOut.x,
+      prismOut.y,
+      eyeIn.x,
+      eyeIn.y,
+      scale,
+    );
+
+    context.fillStyle = aligned
+      ? "rgba(110, 240, 226, 0.88)"
+      : "rgba(255, 173, 91, 0.88)";
+    context.font = `700 ${Math.max(9, 10 * scale)}px sans-serif`;
+    context.textAlign = "center";
+    context.fillText(
+      aligned ? "NETWORK ALIGNED" : "BEAM OUT OF ALIGNMENT",
+      prism.x,
+      prism.y - 58 * scale,
+    );
+    context.restore();
+  }
+
+  isNetworkAligned() {
+    const [mirror, prism, eyepiece] = ["mirror", "prism", "eyepiece"].map(
+      (id) => this.components?.find((component) => component.id === id),
+    );
+    if (!mirror || !prism || !eyepiece) {
+      return false;
+    }
+    return (
+      Math.abs(mirror.rotation) <= 45 &&
+      Math.abs(prism.rotation) <= 45 &&
+      Math.abs(eyepiece.rotation) <= 45 &&
+      Math.abs(mirror.rotation - prism.rotation) <= 45 &&
+      Math.abs(prism.rotation - eyepiece.rotation) <= 45
+    );
+  }
+
+  drawDirectionArrow(context, fromX, fromY, toX, toY, scale) {
+    const angle = Math.atan2(toY - fromY, toX - fromX);
+    const midpointX = (fromX + toX) / 2;
+    const midpointY = (fromY + toY) / 2;
+    const arrowSize = 7 * scale;
+    context.save();
+    context.fillStyle = context.strokeStyle;
+    context.beginPath();
+    context.moveTo(midpointX, midpointY);
+    context.lineTo(
+      midpointX - Math.cos(angle - Math.PI / 6) * arrowSize,
+      midpointY - Math.sin(angle - Math.PI / 6) * arrowSize,
+    );
+    context.lineTo(
+      midpointX - Math.cos(angle + Math.PI / 6) * arrowSize,
+      midpointY - Math.sin(angle + Math.PI / 6) * arrowSize,
+    );
+    context.closePath();
+    context.fill();
+    context.restore();
   }
 
   drawComponent(context, component, scale, type) {
