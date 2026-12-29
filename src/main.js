@@ -21,7 +21,18 @@ const objectiveChecklist = document.querySelector("#objective-checklist");
 const victoryClose = document.querySelector("#victory-close");
 const levelTwoButton = document.querySelector("#level-two");
 const levelTwoLock = document.querySelector("#level-two-lock");
+const repositionButton = document.querySelector("#reposition-prisms");
 let scene;
+
+repositionButton?.addEventListener("click", () => {
+  const repositioned = runtime.scene.repositionPrisms();
+  if (repositioned) {
+    objectiveStatus.textContent =
+      "Prism stalks repositioned · gust cleared and controls restored";
+    updateComponentStatus();
+    updateNodeStateList();
+  }
+});
 
 function bindComponentButton(button) {
   button.addEventListener("click", () => {

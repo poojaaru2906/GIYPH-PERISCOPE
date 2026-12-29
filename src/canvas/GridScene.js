@@ -5,6 +5,15 @@ export class GridScene {
     this.sentries = [];
     this.observerPosition = null;
     this.advancedMode = false;
+    this.wind = {
+      active: false,
+      intensity: 0,
+      elapsed: 0,
+      nextGustAt: 8,
+      duration: 2.4,
+      gustEndsAt: 0,
+      affectedComponentId: null,
+    };
     this.objective = {
       aligned: false,
       inCorridor: false,
@@ -78,6 +87,7 @@ export class GridScene {
   render(context, width, height, deltaTime = 0) {
     context.clearRect(0, 0, width, height);
     this.updateSentries(deltaTime);
+    this.updateWind(deltaTime);
     this.updateObjective(deltaTime);
     this.drawAtmosphere(context, width, height);
     this.drawDistantArchitecture(context, width, height);
@@ -91,6 +101,7 @@ export class GridScene {
       this.drawAdvancedCorridors(context);
     }
     this.drawPeriscope(context, width, height);
+    this.drawWind(context);
     this.drawAmbientDetails(context, width, height);
   }
 
@@ -389,6 +400,11 @@ export class GridScene {
     const validRails = this.railsAreValid();
     const pathSafe = this.isAdvancedOpticalPathSafe();
     const aligned = validRails && pathSafe;
+    const repositionSafe =
+      this.wind.intensity < 0.25 ||
+      (this.components || []).every(
+        (component) => Math.abs(component.rotation) <= 45,
+      );
     const observer = this.observerPosition;
     const detected = this.sentries.some((sentry) => sentry.detected);
     let activeCorridor = null;
@@ -434,6 +450,7 @@ export class GridScene {
       completedCount === this.advancedCorridors.length &&
       validRails &&
       pathSafe &&
+      repositionSafe &&
       !detected;
     this.completedCorridors = this.advancedCorridors
       .filter((corridor) => corridor.completed)
@@ -990,6 +1007,15 @@ export class GridScene {
     this.advancedMode = true;
     this.components = this.createComponents(this.width, this.height);
     this.selectedComponent = "mirror";
+    this.wind = {
+      active: false,
+      intensity: 0,
+      elapsed: 0,
+      nextGustAt: 8,
+      duration: 2.4,
+      gustEndsAt: 0,
+      affectedComponentId: null,
+    };
     this.completedCorridors = [];
     for (const corridor of this.advancedCorridors) {
       corridor.discovered = false;
@@ -1002,6 +1028,101 @@ export class GridScene {
     this.advancedMode = false;
     this.components = this.createComponents(this.width, this.height);
     this.selectedComponent = "prism";
+  }
+
+  updateWind(deltaTime) {
+    if (!this.advancedMode) {
+      return;
+    }
+    const seconds = Math.min(0.05, Math.max(0, deltaTime / 1000));
+    this.wind.elapsed += seconds;
+
+    if (!this.wind.active && this.wind.elapsed >= this.wind.nextGustAt) {
+      this.wind.active = true;
+      this.wind.intensity = 0.45;
+      this.wind.gustEndsAt = this.wind.elapsed + this.wind.duration;
+      const nodeIds = (this.components || []).map((component) => component.id);
+      this.wind.affectedComponentId =
+        nodeIds[Math.floor(this.wind.elapsed) % nodeIds.length] || null;
+    }
+
+    if (this.wind.active) {
+      const remaining = this.wind.gustEndsAt - this.wind.elapsed;
+      this.wind.intensity = Math.max(
+        0,
+        Math.min(1, remaining / this.wind.duration),
+      );
+      const component = this.components?.find(
+        (item) => item.id === this.wind.affectedComponentId,
+      );
+      if (component) {
+        const disturbance = 2.5 * this.wind.intensity * seconds;
+        component.rotation = this.clamp(
+          component.rotation + disturbance,
+          -45,
+          45,
+        );
+        component.state = "gusted";
+      }
+      if (remaining <= 0) {
+        this.wind.active = false;
+        this.wind.intensity = 0;
+        this.wind.nextGustAt = this.wind.elapsed + 10;
+        this.wind.affectedComponentId = null;
+        for (const node of this.components || []) {
+          node.state =
+            node.railState === "conflict" ? "conflict" : "active";
+        }
+      }
+    }
+  }
+
+  drawWind(context) {
+    if (!this.advancedMode) {
+      return;
+    }
+    const width = this.width;
+    const height = this.height;
+    context.save();
+    context.fillStyle = "rgba(38, 22, 15, 0.72)";
+    context.strokeStyle = this.wind.active
+      ? "rgba(251, 146, 60, 0.92)"
+      : "rgba(255, 224, 178, 0.36)";
+    context.lineWidth = 1;
+    context.fillRect(width * 0.35, height * 0.08, width * 0.3, 28);
+    context.strokeRect(width * 0.35, height * 0.08, width * 0.3, 28);
+    context.fillStyle = this.wind.active
+      ? "rgba(251, 146, 60, 0.92)"
+      : "rgba(255, 224, 178, 0.64)";
+    context.font = "700 10px sans-serif";
+    context.textAlign = "center";
+    context.fillText(
+      this.wind.active
+        ? `WIND GUST · ${Math.round(this.wind.intensity * 100)}%`
+        : "WIND · CALM",
+      width * 0.5,
+      height * 0.08 + 18,
+    );
+    context.restore();
+  }
+
+  repositionPrisms() {
+    if (!this.advancedMode) {
+      return false;
+    }
+    for (const component of this.components || []) {
+      component.rotation = this.clamp(component.rotation, -12, 12);
+      component.state = "repositioned";
+    }
+    this.wind.active = false;
+    this.wind.intensity = 0;
+    this.wind.affectedComponentId = null;
+    this.wind.nextGustAt = this.wind.elapsed + 6;
+    return true;
+  }
+
+  clamp(value, minimum, maximum) {
+    return Math.min(maximum, Math.max(minimum, value));
   }
 
   drawIntroConnection(context, first, second, scale) {
