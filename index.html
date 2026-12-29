@@ -9,7 +9,11 @@
   </head>
   <body>
     <main class="canvas-shell">
-      <canvas id="periscope-canvas" aria-label="Glyph Periscope 2D canvas"></canvas>
+      <canvas
+        id="periscope-canvas"
+        aria-label="Glyph Periscope 2D canvas. Select a component, then use arrow keys or drag to rotate it."
+        tabindex="0"
+      ></canvas>
       <header class="site-header">
         <p class="eyebrow">Glyph Periscope / Field 01</p>
         <h1>Sandstone Courtyard</h1>
@@ -19,6 +23,29 @@
         </p>
       </header>
       <p class="interaction-hint">Select a marked observation point</p>
+      <section class="component-controls" aria-label="Periscope component controls">
+        <p class="component-controls__label">Periscope adjustment</p>
+        <div class="component-controls__row">
+          <button type="button" data-component="prism" aria-pressed="true">
+            Prism
+          </button>
+          <button type="button" data-component="mirror" aria-pressed="false">
+            Mirror
+          </button>
+          <button type="button" data-component="eyepiece" aria-pressed="false">
+            Eyepiece
+          </button>
+          <button type="button" data-adjust="-5" aria-label="Rotate selected component counterclockwise">
+            &#8634;
+          </button>
+          <button type="button" data-adjust="5" aria-label="Rotate selected component clockwise">
+            &#8635;
+          </button>
+        </div>
+        <p class="component-controls__status" id="component-status">
+          Prism selected · 0°
+        </p>
+      </section>
       <aside class="observation-card" aria-live="polite">
         <p class="observation-card__label">Current observation</p>
         <h2 class="observation-card__title" id="observation-title">

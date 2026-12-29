@@ -15,30 +15,166 @@ runtime.init();
 
 const title = document.querySelector("#observation-title");
 const copy = document.querySelector("#observation-copy");
+const componentStatus = document.querySelector("#component-status");
+const componentButtons = Array.from(
+  document.querySelectorAll("[data-component]"),
+);
+const adjustmentButtons = Array.from(
+  document.querySelectorAll("[data-adjust]"),
+);
+let pointerState = null;
+
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: event.clientX - bounds.left,
+    y: event.clientY - bounds.top,
+  };
+}
+
+function updateComponentStatus() {
+  const component = runtime.scene.components?.find(
+    (item) => item.id === runtime.scene.selectedComponent,
+  );
+  if (!component || !componentStatus) {
+    return;
+  }
+  componentStatus.textContent =
+    `${component.label} selected · ${Math.round(component.rotation)}°`;
+  componentButtons.forEach((button) => {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.component === component.id),
+    );
+  });
+}
 
 canvas.addEventListener("pointermove", (event) => {
-  const bounds = canvas.getBoundingClientRect();
-  const scene = runtime.scene;
-  const hovered = scene.setPointer(
-    event.clientX - bounds.left,
-    event.clientY - bounds.top,
-  );
+  const point = canvasPoint(event);
+  if (pointerState?.pointerId === event.pointerId) {
+    const component = runtime.scene.dragComponent(point.x);
+    if (component) {
+      updateComponentStatus();
+      event.preventDefault();
+    }
+    return;
+  }
+
+  const hovered = runtime.scene.setPointer(point.x, point.y);
   canvas.style.cursor = hovered ? "pointer" : "default";
 });
 
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) {
+    return;
+  }
+  const point = canvasPoint(event);
+  canvas.focus({ preventScroll: true });
+  const component = runtime.scene.beginComponentDrag(point.x, point.y);
+  if (component) {
+    pointerState = {
+      pointerId: event.pointerId,
+      moved: false,
+    };
+    runtime.scene.dragState.pointerId = event.pointerId;
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = "grabbing";
+  } else {
+    runtime.scene.endComponentDrag();
+  }
+  updateComponentStatus();
+  event.preventDefault();
+});
+
 canvas.addEventListener("pointerleave", () => {
-  runtime.scene.setPointer(-1, -1);
+  if (!pointerState) {
+    runtime.scene.setPointer(-1, -1);
+  }
   canvas.style.cursor = "default";
 });
 
-canvas.addEventListener("click", (event) => {
-  const bounds = canvas.getBoundingClientRect();
-  const target = runtime.scene.selectPointer(
-    event.clientX - bounds.left,
-    event.clientY - bounds.top,
-  );
-  if (target && title && copy) {
-    title.textContent = target.title;
-    copy.textContent = target.copy;
+canvas.addEventListener("pointerup", (event) => {
+  if (pointerState?.pointerId !== event.pointerId) {
+    return;
   }
+  const point = canvasPoint(event);
+  const target = runtime.scene.selectPointer(point.x, point.y);
+  if (target && title && copy) {
+    if ("title" in target) {
+      title.textContent = target.title;
+      copy.textContent = target.copy;
+    }
+  }
+  runtime.scene.endComponentDrag();
+  pointerState = null;
+  canvas.releasePointerCapture(event.pointerId);
+  canvas.style.cursor = "grab";
+  updateComponentStatus();
+  event.preventDefault();
 });
+
+canvas.addEventListener("pointercancel", () => {
+  runtime.scene.endComponentDrag();
+  pointerState = null;
+  canvas.style.cursor = "default";
+});
+
+canvas.addEventListener("keydown", (event) => {
+  const handledKeys = [
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "q",
+    "Q",
+    "e",
+    "E",
+    "r",
+    "R",
+  ];
+  if (!handledKeys.includes(event.key)) {
+    return;
+  }
+
+  event.preventDefault();
+  const direction =
+    event.key === "ArrowLeft" ||
+    event.key === "ArrowDown" ||
+    event.key.toLowerCase() === "q"
+      ? -1
+      : 1;
+  const step = event.shiftKey ? 15 : 5;
+
+  if (event.key.toLowerCase() === "r") {
+    runtime.scene.adjustComponent(runtime.scene.selectedComponent, -runtime.scene.components.find(
+      (component) => component.id === runtime.scene.selectedComponent,
+    ).rotation);
+  } else {
+    runtime.scene.adjustComponent(
+      runtime.scene.selectedComponent,
+      direction * step,
+    );
+  }
+  updateComponentStatus();
+});
+
+for (const button of componentButtons) {
+  button.addEventListener("click", () => {
+    runtime.scene.selectComponent(button.dataset.component);
+    canvas.focus({ preventScroll: true });
+    updateComponentStatus();
+  });
+}
+
+for (const button of adjustmentButtons) {
+  button.addEventListener("click", () => {
+    runtime.scene.adjustComponent(
+      runtime.scene.selectedComponent,
+      Number(button.dataset.adjust),
+    );
+    canvas.focus({ preventScroll: true });
+    updateComponentStatus();
+  });
+}
+
+updateComponentStatus();

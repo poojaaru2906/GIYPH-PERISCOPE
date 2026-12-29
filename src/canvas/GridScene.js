@@ -3,6 +3,17 @@ export class GridScene {
     this.width = width;
     this.height = height;
     this.targets = this.createTargets(width, height);
+    const previousComponents = this.components;
+    this.components = this.createComponents(width, height);
+    for (const component of this.components) {
+      const previous = previousComponents?.find(
+        (item) => item.id === component.id,
+      );
+      if (previous) {
+        component.rotation = previous.rotation;
+      }
+    }
+    this.selectedComponent ||= "prism";
   }
 
   render(context, width, height) {
@@ -12,7 +23,40 @@ export class GridScene {
     this.drawCourtyard(context, width, height);
     this.drawPlatforms(context, width, height);
     this.drawMonoliths(context, width, height);
+    this.drawPeriscope(context, width, height);
     this.drawAmbientDetails(context, width, height);
+  }
+
+  createComponents(width, height) {
+    const scale = Math.min(1.1, Math.max(0.68, width / 1050));
+    const centerX = width * 0.54;
+    const centerY = height * 0.34;
+    return [
+      {
+        id: "mirror",
+        label: "Mirror",
+        x: centerX - 82 * scale,
+        y: centerY,
+        radius: 28 * scale,
+        rotation: 0,
+      },
+      {
+        id: "prism",
+        label: "Prism",
+        x: centerX,
+        y: centerY,
+        radius: 34 * scale,
+        rotation: 0,
+      },
+      {
+        id: "eyepiece",
+        label: "Eyepiece",
+        x: centerX + 92 * scale,
+        y: centerY,
+        radius: 26 * scale,
+        rotation: 0,
+      },
+    ];
   }
 
   createTargets(width, height) {
@@ -206,6 +250,108 @@ export class GridScene {
     }
   }
 
+  drawPeriscope(context, width, height) {
+    const scale = Math.min(1.1, Math.max(0.68, width / 1050));
+    const centerX = width * 0.54;
+    const centerY = height * 0.34;
+    const prism = this.components?.find((component) => component.id === "prism");
+    const mirror = this.components?.find((component) => component.id === "mirror");
+    const eyepiece = this.components?.find(
+      (component) => component.id === "eyepiece",
+    );
+
+    context.save();
+    context.strokeStyle = "rgba(255, 224, 178, 0.48)";
+    context.lineWidth = 3 * scale;
+    context.beginPath();
+    context.moveTo(mirror.x + 24 * scale, mirror.y);
+    context.lineTo(prism.x - 34 * scale, prism.y);
+    context.moveTo(prism.x + 34 * scale, prism.y);
+    context.lineTo(eyepiece.x - 24 * scale, eyepiece.y);
+    context.stroke();
+    context.restore();
+
+    this.drawComponent(context, mirror, scale, "mirror");
+    this.drawComponent(context, prism, scale, "prism");
+    this.drawComponent(context, eyepiece, scale, "eyepiece");
+  }
+
+  drawComponent(context, component, scale, type) {
+    if (!component) {
+      return;
+    }
+
+    const selected = component.id === this.selectedComponent;
+    const hovered = component.id === this.hoveredComponent;
+    context.save();
+    context.translate(component.x, component.y);
+    context.rotate((component.rotation * Math.PI) / 180);
+    context.lineWidth = selected ? 2.2 : 1.4;
+    context.strokeStyle = selected
+      ? "#fff2d6"
+      : hovered
+        ? "rgba(255, 242, 214, 0.92)"
+        : "rgba(255, 224, 178, 0.68)";
+    context.fillStyle =
+      type === "prism"
+        ? "rgba(114, 207, 207, 0.42)"
+        : "rgba(56, 35, 27, 0.72)";
+
+    if (type === "prism") {
+      context.beginPath();
+      context.moveTo(0, -34 * scale);
+      context.lineTo(30 * scale, 0);
+      context.lineTo(0, 34 * scale);
+      context.lineTo(-30 * scale, 0);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.beginPath();
+      context.moveTo(-18 * scale, -10 * scale);
+      context.lineTo(18 * scale, 10 * scale);
+      context.stroke();
+    } else if (type === "mirror") {
+      context.beginPath();
+      context.moveTo(-24 * scale, -17 * scale);
+      context.lineTo(24 * scale, -17 * scale);
+      context.lineTo(17 * scale, 17 * scale);
+      context.lineTo(-17 * scale, 17 * scale);
+      context.closePath();
+      context.fill();
+      context.stroke();
+    } else {
+      context.beginPath();
+      context.ellipse(0, 0, 24 * scale, 18 * scale, 0, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.beginPath();
+      context.ellipse(0, 0, 12 * scale, 9 * scale, 0, 0, Math.PI * 2);
+      context.stroke();
+    }
+
+    context.restore();
+
+    if (selected || hovered) {
+      context.save();
+      context.strokeStyle = selected
+        ? "rgba(255, 242, 214, 0.72)"
+        : "rgba(255, 242, 214, 0.42)";
+      context.lineWidth = 1;
+      context.setLineDash([4, 4]);
+      context.beginPath();
+      context.arc(component.x, component.y, component.radius, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+    }
+
+    context.save();
+    context.fillStyle = "rgba(255, 242, 214, 0.76)";
+    context.font = `${Math.max(10, 11 * scale)}px sans-serif`;
+    context.textAlign = "center";
+    context.fillText(component.label, component.x, component.y + component.radius + 18 * scale);
+    context.restore();
+  }
+
   drawGlyph(context, glyph, width, height, scale) {
     const glyphY = -height * 0.58;
     context.save();
@@ -299,15 +445,32 @@ export class GridScene {
   }
 
   setPointer(x, y) {
-    this.hoveredTarget =
-      this.targets?.find(
-        (target) =>
-          Math.hypot(x - target.x, y - target.y) <= target.radius * 1.45,
+    this.hoveredComponent =
+      this.components?.find(
+        (component) =>
+          Math.hypot(x - component.x, y - component.y) <= component.radius * 1.15,
       )?.id ?? null;
-    return this.hoveredTarget;
+    this.hoveredTarget =
+      this.hoveredComponent === null
+        ? (this.targets?.find(
+            (target) =>
+              Math.hypot(x - target.x, y - target.y) <=
+              target.radius * 1.45,
+          )?.id ?? null)
+        : null;
+    return this.hoveredComponent ?? this.hoveredTarget;
   }
 
   selectPointer(x, y) {
+    const component = this.components?.find(
+      (item) => Math.hypot(x - item.x, y - item.y) <= item.radius * 1.15,
+    );
+    if (component) {
+      this.selectedComponent = component.id;
+      this.activeTarget = null;
+      return component;
+    }
+
     const target = this.targets?.find(
       (item) => Math.hypot(x - item.x, y - item.y) <= item.radius * 1.45,
     );
@@ -315,5 +478,63 @@ export class GridScene {
       this.activeTarget = target.id;
     }
     return target ?? null;
+  }
+
+  adjustComponent(componentId, delta) {
+    const component = this.components?.find(
+      (item) => item.id === componentId,
+    );
+    if (!component) {
+      return null;
+    }
+
+    component.rotation = ((component.rotation + delta + 180) % 360) - 180;
+    this.selectedComponent = component.id;
+    return component;
+  }
+
+  selectComponent(componentId) {
+    if (!this.components?.some((component) => component.id === componentId)) {
+      return null;
+    }
+    this.selectedComponent = componentId;
+    this.activeTarget = null;
+    return this.components.find((component) => component.id === componentId);
+  }
+
+  beginComponentDrag(x, y) {
+    const component = this.components?.find(
+      (item) => Math.hypot(x - item.x, y - item.y) <= item.radius * 1.15,
+    );
+    if (!component) {
+      return null;
+    }
+    this.dragState = {
+      componentId: component.id,
+      pointerId: null,
+      lastX: x,
+    };
+    this.selectedComponent = component.id;
+    return component;
+  }
+
+  dragComponent(x) {
+    if (!this.dragState) {
+      return null;
+    }
+    const component = this.components.find(
+      (item) => item.id === this.dragState.componentId,
+    );
+    if (!component) {
+      return null;
+    }
+    const delta = x - this.dragState.lastX;
+    this.dragState.lastX = x;
+    component.rotation = ((component.rotation + delta * 0.6 + 180) % 360) - 180;
+    return component;
+  }
+
+  endComponentDrag() {
+    this.dragState = null;
   }
 }
