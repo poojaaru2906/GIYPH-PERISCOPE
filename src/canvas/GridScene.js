@@ -13,6 +13,13 @@ export class GridScene {
       corridorSafe: false,
       opticalPathSafe: false,
     };
+    this.completedCorridors = [];
+    this.levelObjectives = [
+      { id: "align-optics", label: "Align both prism stalks", completed: false },
+      { id: "clear-optical-path", label: "Keep the reflected path clear", completed: false },
+      { id: "discover-corridor", label: "Discover the safe corridor", completed: false },
+      { id: "hold-corridor", label: "Hold the safe corridor", completed: false },
+    ];
   }
 
   resize(width, height) {
@@ -241,6 +248,8 @@ export class GridScene {
         !detected &&
         this.objective.corridorDwell >= 1.5);
 
+    this.updateLevelObjectives(opticalPathSafe, corridorSafe, inCorridor);
+
     if (
       previous.aligned !== this.objective.aligned ||
       previous.inCorridor !== this.objective.inCorridor ||
@@ -260,7 +269,38 @@ export class GridScene {
     return {
       ...this.objective,
       corridorDwell: Number(this.objective.corridorDwell.toFixed(2)),
+      objectives: this.levelObjectives.map((objective) => ({ ...objective })),
+      completedCorridors: this.completedCorridors.length,
+      levelComplete: this.levelObjectives.every(
+        (objective) => objective.completed,
+      ),
     };
+  }
+
+  updateLevelObjectives(opticalPathSafe, corridorSafe, inCorridor) {
+    const byId = (id) =>
+      this.levelObjectives.find((objective) => objective.id === id);
+    byId("align-optics").completed = this.objective.aligned;
+    byId("clear-optical-path").completed =
+      this.objective.aligned && opticalPathSafe;
+    byId("discover-corridor").completed =
+      this.objective.aligned &&
+      corridorSafe &&
+      inCorridor &&
+      this.objective.corridorDwell > 0;
+    byId("hold-corridor").completed =
+      this.objective.aligned &&
+      corridorSafe &&
+      inCorridor &&
+      !this.objective.detected &&
+      this.objective.corridorDwell >= 1.5;
+
+    if (
+      byId("hold-corridor").completed &&
+      !this.completedCorridors.includes("intro-corridor")
+    ) {
+      this.completedCorridors.push("intro-corridor");
+    }
   }
 
   drawSafeCorridor(context) {

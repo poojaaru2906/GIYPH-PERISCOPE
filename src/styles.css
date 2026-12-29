@@ -200,6 +200,66 @@ h1 {
   color: #fecaca;
 }
 
+.objective-checklist {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgba(255, 239, 211, 0.58);
+  font-size: 9px;
+}
+
+.objective-checklist li.is-complete {
+  color: #99f6e4;
+}
+
+.victory-screen {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 24px;
+  background: rgba(38, 22, 15, 0.88);
+  backdrop-filter: blur(14px);
+  text-align: center;
+}
+
+.victory-screen[hidden] {
+  display: none;
+}
+
+.victory-screen h2 {
+  margin: 0;
+  color: #fff1d6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(34px, 7vw, 72px);
+  font-weight: 400;
+}
+
+.victory-screen p {
+  max-width: 560px;
+  color: rgba(255, 239, 211, 0.72);
+  line-height: 1.5;
+}
+
+.victory-screen__count {
+  color: #99f6e4;
+  font-weight: 700;
+}
+
+.victory-screen button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 224, 178, 0.5);
+  border-radius: 3px;
+  color: #fff1d6;
+  background: rgba(255, 239, 211, 0.08);
+  cursor: pointer;
+}
+
 .node-state-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

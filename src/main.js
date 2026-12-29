@@ -8,7 +8,52 @@ if (!(canvas instanceof HTMLCanvasElement)) {
 
 const sentryStatus = document.querySelector("#sentry-status");
 const objectiveStatus = document.querySelector("#objective-status");
+const victoryScreen = document.querySelector("#victory-screen");
+const victorySummary = document.querySelector("#victory-summary");
+const completedCorridorCount = document.querySelector(
+  "#completed-corridor-count",
+);
+const objectiveChecklist = document.querySelector("#objective-checklist");
+const victoryClose = document.querySelector("#victory-close");
 let scene;
+
+const LEVEL_STORAGE_KEY = "glyph-periscope:level-1";
+
+function loadLevelProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LEVEL_STORAGE_KEY) || "null");
+    return saved?.levelComplete === true ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLevelProgress(snapshot) {
+  if (!snapshot.levelComplete) {
+    return;
+  }
+  localStorage.setItem(
+    LEVEL_STORAGE_KEY,
+    JSON.stringify({
+      levelComplete: true,
+      completedCorridors: snapshot.completedCorridors,
+      objectives: snapshot.objectives,
+      completedAt: new Date().toISOString(),
+    }),
+  );
+}
+
+function showVictory(snapshot) {
+  if (!victoryScreen || !victorySummary || !completedCorridorCount) {
+    return;
+  }
+  victorySummary.textContent =
+    "Both prism stalks were aligned, the reflected path avoided the sentry, and the safe corridor was held.";
+  completedCorridorCount.textContent =
+    `${snapshot.completedCorridors} corridor completed`;
+  victoryScreen.hidden = false;
+  canvas.setAttribute("aria-disabled", "true");
+}
 
 function updateSentryStatus(snapshot) {
   if (!sentryStatus) {
@@ -46,6 +91,22 @@ function updateObjectiveStatus(snapshot) {
     "is-detected",
     snapshot.detected && !snapshot.completed,
   );
+
+  if (objectiveChecklist) {
+    objectiveChecklist.replaceChildren(
+      ...snapshot.objectives.map((objective) => {
+        const item = document.createElement("li");
+        item.textContent = `${objective.completed ? "Complete" : "Pending"} · ${objective.label}`;
+        item.className = objective.completed ? "is-complete" : "";
+        return item;
+      }),
+    );
+  }
+
+  saveLevelProgress(snapshot);
+  if (snapshot.levelComplete) {
+    showVictory(snapshot);
+  }
 }
 
 scene = new GridScene(updateSentryStatus, updateObjectiveStatus);
@@ -55,6 +116,24 @@ const runtime = new CanvasRuntime({
 });
 
 runtime.init();
+
+const savedProgress = loadLevelProgress();
+if (savedProgress && victoryScreen) {
+  victorySummary.textContent =
+    "Saved Level 1 completion restored. The introductory corridor remains verified.";
+  completedCorridorCount.textContent =
+    `${savedProgress.completedCorridors} corridor completed`;
+  victoryScreen.hidden = false;
+  canvas.setAttribute("aria-disabled", "true");
+}
+
+victoryClose?.addEventListener("click", () => {
+  if (victoryScreen) {
+    victoryScreen.hidden = true;
+  }
+  canvas.removeAttribute("aria-disabled");
+  canvas.focus({ preventScroll: true });
+});
 
 const title = document.querySelector("#observation-title");
 const copy = document.querySelector("#observation-copy");

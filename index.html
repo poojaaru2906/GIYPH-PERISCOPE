@@ -48,6 +48,7 @@
         <p class="objective-status" id="objective-status" aria-live="polite">
           Rotate both prism stalks until the optical connection is cyan
         </p>
+        <ol class="objective-checklist" id="objective-checklist"></ol>
         <div class="node-state-list" id="node-state-list" aria-live="polite">
           <span>Prism A · RAIL-A · 0</span>
           <span>Prism B · RAIL-B · +</span>
@@ -81,6 +82,13 @@
           route, then hold inside the marked lower corridor for 1.5 seconds.
         </p>
       </aside>
+      <section class="victory-screen" id="victory-screen" hidden aria-live="polite">
+        <p class="eyebrow">Level 1 complete</p>
+        <h2>Courtyard survey cleared</h2>
+        <p id="victory-summary"></p>
+        <p class="victory-screen__count" id="completed-corridor-count"></p>
+        <button type="button" id="victory-close">Review completed level</button>
+      </section>
     </main>
     <script type="module" src="./src/main.js"></script>
   </body>
