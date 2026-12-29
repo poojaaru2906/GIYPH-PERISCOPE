@@ -1,5 +1,9 @@
 import { CanvasRuntime } from "./canvas/CanvasRuntime.js";
 import { GridScene } from "./canvas/GridScene.js";
+import {
+  loadLevelOneProgress,
+  saveLevelOneProgress,
+} from "./progression.js";
 
 const canvas = document.querySelector("#periscope-canvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -15,32 +19,39 @@ const completedCorridorCount = document.querySelector(
 );
 const objectiveChecklist = document.querySelector("#objective-checklist");
 const victoryClose = document.querySelector("#victory-close");
+const levelTwoButton = document.querySelector("#level-two");
+const levelTwoLock = document.querySelector("#level-two-lock");
 let scene;
 
-const LEVEL_STORAGE_KEY = "glyph-periscope:level-1";
-
-function loadLevelProgress() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LEVEL_STORAGE_KEY) || "null");
-    return saved?.levelComplete === true ? saved : null;
-  } catch {
-    return null;
+function updateLevelAccess(savedProgress) {
+  const unlocked = Boolean(savedProgress);
+  if (levelTwoButton) {
+    levelTwoButton.disabled = !unlocked;
+    levelTwoButton.setAttribute("aria-disabled", String(!unlocked));
+  }
+  if (levelTwoLock) {
+    levelTwoLock.textContent = unlocked
+      ? "Level 2 unlocked"
+      : "Level 2 locked · complete Level 1";
   }
 }
 
-function saveLevelProgress(snapshot) {
-  if (!snapshot.levelComplete) {
-    return;
+function preventLockedLevelTwoNavigation(event) {
+  const target = event?.target;
+  const isLockedLevelTwoMenu =
+    target?.closest?.("[data-level='2'], #level-two") &&
+    !loadLevelOneProgress(localStorage);
+  const isLevelTwoShortcut =
+    event?.key === "2" && !loadLevelOneProgress(localStorage);
+  const isDirectLevelTwoHash =
+    window.location.hash.toLower?.() === "#level-2";
+
+  if (isLockedLevelTwoMenu || isLevelTwoShortcut) {
+    event.preventDefault();
   }
-  localStorage.setItem(
-    LEVEL_STORAGE_KEY,
-    JSON.stringify({
-      levelComplete: true,
-      completedCorridors: snapshot.completedCorridors,
-      objectives: snapshot.objectives,
-      completedAt: new Date().toISOString(),
-    }),
-  );
+  if (isDirectLevelTwoHash) {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
 }
 
 function showVictory(snapshot) {
@@ -103,9 +114,15 @@ function updateObjectiveStatus(snapshot) {
     );
   }
 
-  saveLevelProgress(snapshot);
+  const persisted = saveLevelOneProgress(localStorage, snapshot);
+  updateLevelAccess(persisted ? snapshot : null);
   if (snapshot.levelComplete) {
-    showVictory(snapshot);
+    if (persisted) {
+      showVictory(snapshot);
+    } else {
+      objectiveStatus.textContent =
+        "Completion could not be saved · retry the final corridor";
+    }
   }
 }
 
@@ -117,7 +134,8 @@ const runtime = new CanvasRuntime({
 
 runtime.init();
 
-const savedProgress = loadLevelProgress();
+const savedProgress = loadLevelOneProgress(localStorage);
+updateLevelAccess(savedProgress);
 if (savedProgress && victoryScreen) {
   victorySummary.textContent =
     "Saved Level 1 completion restored. The introductory corridor remains verified.";
@@ -126,6 +144,20 @@ if (savedProgress && victoryScreen) {
   victoryScreen.hidden = false;
   canvas.setAttribute("aria-disabled", "true");
 }
+
+levelTwoButton?.addEventListener("click", (event) => {
+  preventLockedLevelTwoNavigation(event);
+  if (!loadLevelOneProgress(localStorage)) {
+    levelTwoLock.textContent =
+      "Level 2 remains locked · complete every Level 1 objective";
+    return;
+  }
+  levelTwoLock.textContent = "Level 2 is available";
+});
+
+document.addEventListener("keydown", preventLockedLevelTwoNavigation);
+
+window.addEventListener("hashchange", preventLockedLevelTwoNavigation);
 
 victoryClose?.addEventListener("click", () => {
   if (victoryScreen) {

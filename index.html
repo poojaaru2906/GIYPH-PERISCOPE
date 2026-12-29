@@ -23,6 +23,13 @@
         </p>
       </header>
       <p class="interaction-hint">1. Select a prism · 2. Rotate it · 3. Observe safely</p>
+      <nav class="level-navigation" aria-label="Level progression">
+        <button type="button" aria-current="page">Level 1</button>
+        <button type="button" id="level-two" data-level="2" disabled aria-disabled="true">
+          Level 2
+        </button>
+        <p id="level-two-lock">Level 2 locked · complete Level 1</p>
+      </nav>
       <section class="component-controls" aria-label="Periscope component controls">
         <p class="component-controls__label">Periscope adjustment</p>
         <div class="component-controls__row">

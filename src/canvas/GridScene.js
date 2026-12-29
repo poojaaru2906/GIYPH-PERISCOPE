@@ -301,6 +301,11 @@ export class GridScene {
     ) {
       this.completedCorridors.push("intro-corridor");
     }
+
+    this.objective.corridorDwell = Math.min(
+      this.objective.corridorDwell,
+      1.5,
+    );
   }
 
   drawSafeCorridor(context) {

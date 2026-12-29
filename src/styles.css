@@ -122,6 +122,40 @@ h1 {
   pointer-events: none;
 }
 
+.level-navigation {
+  position: absolute;
+  z-index: 3;
+  top: clamp(18px, 3vw, 42px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.level-navigation button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 224, 178, 0.28);
+  border-radius: 3px;
+  color: #fff1d6;
+  background: rgba(38, 22, 15, 0.76);
+  font: inherit;
+  font-size: 11px;
+}
+
+.level-navigation button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.level-navigation p {
+  margin: 0;
+  color: rgba(255, 239, 211, 0.64);
+  font-size: 10px;
+}
+
 .component-controls {
   position: absolute;
   z-index: 3;
@@ -327,6 +361,14 @@ h1 {
     right: 18px;
     left: 18px;
     width: auto;
+  }
+
+  .level-navigation {
+    top: 74px;
+  }
+
+  .level-navigation p {
+    max-width: 125px;
   }
 
   .observation-card {
