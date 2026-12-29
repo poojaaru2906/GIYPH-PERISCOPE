@@ -111,6 +111,32 @@ function updateObjectiveStatus(snapshot) {
   if (!objectiveStatus) {
     return;
   }
+  if (runtime.scene.advancedMode) {
+    const completed = snapshot.objectives.filter(
+      (objective) => objective.completed,
+    ).length;
+    objectiveStatus.textContent = snapshot.levelComplete
+      ? "Advanced Observatory complete · all corridors verified"
+      : `${completed}/4 objectives complete · coordinate nodes and clear all corridors`;
+    objectiveStatus.classList.toggle(
+      "is-detected",
+      snapshot.detected && !snapshot.levelComplete,
+    );
+    if (objectiveChecklist) {
+      objectiveChecklist.replaceChildren(
+        ...snapshot.objectives.map((objective) => {
+          const item = document.createElement("li");
+          item.textContent = `${objective.completed ? "Complete" : "Pending"} · ${objective.label}`;
+          item.className = objective.completed ? "is-complete" : "";
+          return item;
+        }),
+      );
+    }
+    if (snapshot.levelComplete) {
+      showAdvancedVictory(snapshot);
+    }
+    return;
+  }
   if (snapshot.completed) {
     objectiveStatus.textContent =
       "Objective complete · beam aligned and safe corridor held";
@@ -154,6 +180,22 @@ function updateObjectiveStatus(snapshot) {
         "Completion could not be saved · retry the final corridor";
     }
   }
+
+  function showAdvancedVictory(snapshot) {
+    if (!victoryScreen || !victorySummary || !completedCorridorCount) {
+      return;
+    }
+    victorySummary.textContent =
+      "All charged nodes were coordinated, every prism branch was aligned, and three observatory corridors were verified.";
+    completedCorridorCount.textContent =
+      `${snapshot.completedCorridors} corridors completed`;
+    victoryScreen.querySelector(".eyebrow").textContent =
+      "Level 2 complete";
+    victoryScreen.querySelector("h2").textContent =
+      "Advanced Observatory cleared";
+    victoryScreen.hidden = false;
+    canvas.setAttribute("aria-disabled", "true");
+  }
 }
 
 scene = new GridScene(updateSentryStatus, updateObjectiveStatus);
@@ -193,6 +235,10 @@ levelTwoButton?.addEventListener("click", (event) => {
     "Observatory adjustment";
   levelTwoLock.textContent = "Level 2 active";
   levelTwoButton.setAttribute("aria-current", "page");
+  victoryScreen.querySelector(".eyebrow").textContent =
+    "Level 1 complete";
+  victoryScreen.querySelector("h2").textContent =
+    "Courtyard survey cleared";
 
   const componentRow = document.querySelector(".component-controls__row");
   componentRow.classList.add("is-advanced");

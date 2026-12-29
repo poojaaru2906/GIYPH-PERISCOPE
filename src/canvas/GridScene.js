@@ -15,6 +15,37 @@ export class GridScene {
       opticalPathSafe: false,
     };
     this.completedCorridors = [];
+    this.advancedCorridors = [
+      {
+        id: "observatory-west",
+        label: "West Observation",
+        x: 0.17,
+        y: 0.72,
+        width: 0.18,
+        height: 0.11,
+        discovered: false,
+        dwell: 0,
+        completed: false,
+      },
+      {
+        id: "observatory-core",
+        label: "Core Passage",
+        x: 0.43,
+        y: 0.69,
+        width: 0.18,
+        height: 0.14,
+        completed: false,
+      },
+      {
+        id: "observatory-east",
+        label: "East Observation",
+        x: 0.69,
+        y: 0.72,
+        width: 0.17,
+        height: 0.11,
+        completed: false,
+      },
+    ];
     this.levelObjectives = [
       { id: "align-optics", label: "Align both prism stalks", completed: false },
       { id: "clear-optical-path", label: "Keep the reflected path clear", completed: false },
@@ -56,6 +87,9 @@ export class GridScene {
     this.drawSentryRoutes(context, width, height);
     this.drawSentries(context, width, height);
     this.drawSafeCorridor(context);
+    if (this.advancedMode) {
+      this.drawAdvancedCorridors(context);
+    }
     this.drawPeriscope(context, width, height);
     this.drawAmbientDetails(context, width, height);
   }
@@ -265,6 +299,10 @@ export class GridScene {
   }
 
   updateObjective(deltaTime) {
+    if (this.advancedMode) {
+      this.updateAdvancedObjective(deltaTime);
+      return;
+    }
     const corridor = this.getSafeCorridor();
     const observer = this.observerPosition;
     const opticalPath = this.calculateIntroOpticalPath();
@@ -336,6 +374,174 @@ export class GridScene {
         (objective) => objective.completed,
       ),
     };
+  }
+
+  getAdvancedCorridorRect(corridor) {
+    return {
+      x: corridor.x * this.width,
+      y: corridor.y * this.height,
+      width: corridor.width * this.width,
+      height: corridor.height * this.height,
+    };
+  }
+
+  updateAdvancedObjective(deltaTime) {
+    const validRails = this.railsAreValid();
+    const pathSafe = this.isAdvancedOpticalPathSafe();
+    const aligned = validRails && pathSafe;
+    const observer = this.observerPosition;
+    const detected = this.sentries.some((sentry) => sentry.detected);
+    let activeCorridor = null;
+
+    for (const corridor of this.advancedCorridors) {
+      const rect = this.getAdvancedCorridorRect(corridor);
+      const inside =
+        observer &&
+        observer.x >= rect.x &&
+        observer.x <= rect.x + rect.width &&
+        observer.y >= rect.y &&
+        observer.y <= rect.y + rect.height;
+      if (inside) {
+        activeCorridor = corridor;
+      }
+      if (inside && aligned && !detected) {
+        corridor.dwell += Math.min(
+          0.05,
+          Math.max(0, deltaTime / 1000),
+        );
+      } else {
+        corridor.dwell = Math.max(
+          0,
+          corridor.dwell -
+            Math.min(0.05, Math.max(0, deltaTime / 1000)),
+        );
+      }
+      corridor.discovered ||= inside;
+      if (corridor.dwell >= 1.25 && !corridor.completed) {
+        corridor.completed = true;
+      }
+    }
+
+    const completedCount = this.advancedCorridors.filter(
+      (corridor) => corridor.completed,
+    ).length;
+    this.objective.aligned = aligned;
+    this.objective.inCorridor = Boolean(activeCorridor);
+    this.objective.detected = detected;
+    this.objective.corridorSafe = aligned && !detected;
+    this.objective.opticalPathSafe = pathSafe;
+    this.objective.completed =
+      completedCount === this.advancedCorridors.length &&
+      validRails &&
+      pathSafe &&
+      !detected;
+    this.completedCorridors = this.advancedCorridors
+      .filter((corridor) => corridor.completed)
+      .map((corridor) => corridor.id);
+    this.levelObjectives = [
+      {
+        id: "coordinate-nodes",
+        label: "Coordinate all four charged nodes",
+        completed: validRails,
+      },
+      {
+        id: "align-branches",
+        label: "Align every prism branch",
+        completed: aligned,
+      },
+      {
+        id: "discover-corridors",
+        label: "Discover all three safe corridors",
+        completed: this.advancedCorridors.every(
+          (corridor) => corridor.discovered,
+        ),
+      },
+      {
+        id: "complete-corridors",
+        label: "Hold and complete all three corridors",
+        completed: completedCount === this.advancedCorridors.length,
+      },
+    ];
+    this.onObjectiveStateChange?.(this.getObjectiveSnapshot());
+  }
+
+  railsAreValid() {
+    const nodes = this.components || [];
+    if (nodes.length !== 4) {
+      return false;
+    }
+    return nodes.every((node) => {
+      const conflicts = nodes.filter(
+        (other) =>
+          other.id !== node.id &&
+          other.rail === node.rail &&
+          other.charge === node.charge,
+      );
+      return conflicts.length === 0;
+    });
+  }
+
+  isAdvancedOpticalPathSafe() {
+    const nodes = this.components || [];
+    if (nodes.length !== 4) {
+      return false;
+    }
+    const targets = nodes.slice(1);
+    const directions = [];
+    for (let index = 0; index < targets.length; index += 1) {
+      directions.push(
+        this.reflectDirection(
+          { x: 1, y: 0 },
+          nodes[index].rotation + targets[index].rotation,
+        ),
+      );
+    }
+    const expected = directions.every(
+      (direction) =>
+        Number.isFinite(direction.x) &&
+        Number.isFinite(direction.y) &&
+        Math.hypot(direction.x, direction.y) > 0.95,
+    );
+    const rotationsValid = nodes.every(
+      (node) => Math.abs(node.rotation) <= 45,
+    );
+    return expected && rotationsValid;
+  }
+
+  drawAdvancedCorridors(context) {
+    context.save();
+    for (const corridor of this.advancedCorridors) {
+      const rect = this.getAdvancedCorridorRect(corridor);
+      const active = corridor.dwell > 0 && !this.objective.detected;
+      context.fillStyle = corridor.completed
+        ? "rgba(110, 240, 226, 0.24)"
+        : active
+          ? "rgba(110, 240, 226, 0.14)"
+          : "rgba(255, 224, 178, 0.06)";
+      context.strokeStyle = corridor.completed
+        ? "rgba(110, 240, 226, 0.96)"
+        : active
+          ? "rgba(110, 240, 226, 0.72)"
+          : "rgba(255, 224, 178, 0.42)";
+      context.lineWidth = active || corridor.completed ? 2 : 1.5;
+      context.setLineDash([8, 6]);
+      context.fillRect(rect.x, rect.y, rect.width, rect.height);
+      context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+      context.setLineDash([]);
+      context.fillStyle = "rgba(255, 242, 214, 0.76)";
+      context.font = "700 10px sans-serif";
+      context.textAlign = "center";
+      context.fillText(
+        corridor.completed
+          ? `${corridor.label} · COMPLETE`
+          : corridor.discovered
+            ? `${corridor.label} · HOLD`
+            : corridor.label,
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+      );
+    }
+    context.restore();
   }
 
   updateLevelObjectives(opticalPathSafe, corridorSafe, inCorridor) {
@@ -784,6 +990,12 @@ export class GridScene {
     this.advancedMode = true;
     this.components = this.createComponents(this.width, this.height);
     this.selectedComponent = "mirror";
+    this.completedCorridors = [];
+    for (const corridor of this.advancedCorridors) {
+      corridor.discovered = false;
+      corridor.dwell = 0;
+      corridor.completed = false;
+    }
   }
 
   enableIntroMode() {
