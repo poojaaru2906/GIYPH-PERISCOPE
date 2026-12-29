@@ -7,6 +7,7 @@ if (!(canvas instanceof HTMLCanvasElement)) {
 }
 
 const sentryStatus = document.querySelector("#sentry-status");
+const objectiveStatus = document.querySelector("#objective-status");
 let scene;
 
 function updateSentryStatus(snapshot) {
@@ -20,7 +21,33 @@ function updateSentryStatus(snapshot) {
   sentryStatus.classList.toggle("is-detected", detected.length > 0);
 }
 
-scene = new GridScene(updateSentryStatus);
+function updateObjectiveStatus(snapshot) {
+  if (!objectiveStatus) {
+    return;
+  }
+  if (snapshot.completed) {
+    objectiveStatus.textContent =
+      "Objective complete · beam aligned and safe corridor held";
+  } else if (snapshot.detected) {
+    objectiveStatus.textContent =
+      "Sentry detected · leave the orange cone and try again";
+  } else if (snapshot.aligned && snapshot.inCorridor) {
+    objectiveStatus.textContent =
+      `Safe corridor · hold position ${Math.round(snapshot.corridorDwell * 10) / 10}s / 1.5s`;
+  } else if (snapshot.aligned) {
+    objectiveStatus.textContent =
+      "Beam aligned · move to the marked lower courtyard corridor";
+  } else {
+    objectiveStatus.textContent =
+      "Rotate both prism stalks until the optical connection is cyan";
+  }
+  objectiveStatus.classList.toggle(
+    "is-detected",
+    snapshot.detected && !snapshot.completed,
+  );
+}
+
+scene = new GridScene(updateSentryStatus, updateObjectiveStatus);
 const runtime = new CanvasRuntime({
   canvas,
   scene,

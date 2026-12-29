@@ -1,8 +1,16 @@
 export class GridScene {
-  constructor(onSentryStateChange = null) {
+  constructor(onSentryStateChange = null, onObjectiveStateChange = null) {
     this.onSentryStateChange = onSentryStateChange;
+    this.onObjectiveStateChange = onObjectiveStateChange;
     this.sentries = [];
     this.observerPosition = null;
+    this.objective = {
+      aligned: false,
+      inCorridor: false,
+      detected: false,
+      corridorDwell: 0,
+      completed: false,
+    };
   }
 
   resize(width, height) {
@@ -29,6 +37,7 @@ export class GridScene {
   render(context, width, height, deltaTime = 0) {
     context.clearRect(0, 0, width, height);
     this.updateSentries(deltaTime);
+    this.updateObjective(deltaTime);
     this.drawAtmosphere(context, width, height);
     this.drawDistantArchitecture(context, width, height);
     this.drawCourtyard(context, width, height);
@@ -36,6 +45,7 @@ export class GridScene {
     this.drawMonoliths(context, width, height);
     this.drawSentryRoutes(context, width, height);
     this.drawSentries(context, width, height);
+    this.drawSafeCorridor(context);
     this.drawPeriscope(context, width, height);
     this.drawAmbientDetails(context, width, height);
   }
@@ -54,7 +64,7 @@ export class GridScene {
         state: "active",
         railState: "active",
         x: centerX - 82 * scale,
-        y: centerY + 54 * scale,
+        y: centerY,
         radius: 28 * scale,
         rotation: 45,
         surfaceAngle: 0,
@@ -68,7 +78,7 @@ export class GridScene {
         state: "active",
         railState: "active",
         x: centerX,
-        y: centerY - 54 * scale,
+        y: centerY,
         radius: 34 * scale,
         rotation: -45,
         surfaceAngle: 0,
@@ -173,6 +183,98 @@ export class GridScene {
   setObserverPosition(x, y) {
     this.observerPosition =
       Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  }
+
+  getSafeCorridor() {
+    return {
+      x: this.width * 0.42,
+      y: this.height * 0.73,
+      width: this.width * 0.46,
+      height: this.height * 0.12,
+    };
+  }
+
+  updateObjective(deltaTime) {
+    const corridor = this.getSafeCorridor();
+    const observer = this.observerPosition;
+    const aligned = this.isNetworkAligned();
+    const inCorridor = Boolean(
+      observer &&
+        observer.x >= corridor.x &&
+        observer.x <= corridor.x + corridor.width &&
+        observer.y >= corridor.y &&
+        observer.y <= corridor.y + corridor.height,
+    );
+    const detected = this.sentries.some((sentry) => sentry.detected);
+    const previous = { ...this.objective };
+    const previousDwellTenths = Math.floor(previous.corridorDwell * 10);
+
+    if (aligned && inCorridor && !detected) {
+      this.objective.corridorDwell += Math.min(
+        0.05,
+        Math.max(0, deltaTime / 1000),
+      );
+    } else {
+      this.objective.corridorDwell = Math.max(
+        0,
+        this.objective.corridorDwell -
+          Math.min(0.05, Math.max(0, deltaTime / 1000)),
+      );
+    }
+
+    this.objective.aligned = aligned;
+    this.objective.inCorridor = inCorridor;
+    this.objective.detected = detected;
+    this.objective.completed =
+      this.objective.completed ||
+      (aligned && inCorridor && !detected && this.objective.corridorDwell >= 1.5);
+
+    if (
+      previous.aligned !== this.objective.aligned ||
+      previous.inCorridor !== this.objective.inCorridor ||
+      previous.detected !== this.objective.detected ||
+      previous.completed !== this.objective.completed ||
+      (this.objective.inCorridor &&
+        Math.floor(this.objective.corridorDwell * 10) !==
+          previousDwellTenths)
+    ) {
+      this.onObjectiveStateChange?.(this.getObjectiveSnapshot());
+    }
+  }
+
+  getObjectiveSnapshot() {
+    return {
+      ...this.objective,
+      corridorDwell: Number(this.objective.corridorDwell.toFixed(2)),
+    };
+  }
+
+  drawSafeCorridor(context) {
+    const corridor = this.getSafeCorridor();
+    const active = this.objective.inCorridor && !this.objective.detected;
+    context.save();
+    context.fillStyle = active
+      ? "rgba(110, 240, 226, 0.16)"
+      : "rgba(110, 240, 226, 0.07)";
+    context.strokeStyle = active
+      ? "rgba(110, 240, 226, 0.86)"
+      : "rgba(110, 240, 226, 0.42)";
+    context.lineWidth = active ? 2 : 1.5;
+    context.setLineDash([10, 7]);
+    context.fillRect(corridor.x, corridor.y, corridor.width, corridor.height);
+    context.strokeRect(corridor.x, corridor.y, corridor.width, corridor.height);
+    context.setLineDash([]);
+    context.fillStyle = active
+      ? "rgba(224, 253, 249, 0.92)"
+      : "rgba(224, 253, 249, 0.68)";
+    context.font = "700 11px sans-serif";
+    context.textAlign = "center";
+    context.fillText(
+      active ? "SAFE CORRIDOR · HOLD" : "DISCOVER SAFE CORRIDOR",
+      corridor.x + corridor.width / 2,
+      corridor.y + corridor.height / 2,
+    );
+    context.restore();
   }
 
   getSentrySnapshot() {
