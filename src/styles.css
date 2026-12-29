@@ -178,6 +178,23 @@ h1 {
   font-size: 11px;
 }
 
+.node-state-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 9px;
+  color: rgba(255, 239, 211, 0.72);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.node-state-list span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #periscope-canvas:focus-visible {
   outline: 2px solid #f3d29d;
   outline-offset: -3px;

@@ -16,6 +16,7 @@ runtime.init();
 const title = document.querySelector("#observation-title");
 const copy = document.querySelector("#observation-copy");
 const componentStatus = document.querySelector("#component-status");
+const nodeStateList = document.querySelector("#node-state-list");
 const componentButtons = Array.from(
   document.querySelectorAll("[data-component]"),
 );
@@ -23,6 +24,29 @@ const adjustmentButtons = Array.from(
   document.querySelectorAll("[data-adjust]"),
 );
 let pointerState = null;
+
+function updateNodeStateList() {
+  if (!nodeStateList) {
+    return;
+  }
+  const nodes = runtime.scene.getNodeSnapshot();
+  nodeStateList.replaceChildren(
+    ...nodes.map((node) => {
+      const item = document.createElement("span");
+      item.textContent =
+        `${node.identity} · ${node.rail} · ${node.charge === "positive" ? "+" : node.charge === "negative" ? "-" : "0"} · ${node.state}`;
+      item.title =
+        `${node.identity}: ${node.charge} charge, ${node.rail}, ${node.state}, ${Math.round(node.rotation)} degrees`;
+      item.style.color =
+        node.charge === "positive"
+          ? "#67e8f9"
+          : node.charge === "negative"
+            ? "#fb923c"
+            : "#c4b5fd";
+      return item;
+    }),
+  );
+}
 
 function canvasPoint(event) {
   const bounds = canvas.getBoundingClientRect();
@@ -51,6 +75,7 @@ function updateComponentStatus() {
       String(button.dataset.component === component.id),
     );
   });
+  updateNodeStateList();
 }
 
 canvas.addEventListener("pointermove", (event) => {

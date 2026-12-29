@@ -11,6 +11,8 @@ export class GridScene {
       );
       if (previous) {
         component.rotation = previous.rotation;
+        component.state = previous.state;
+        component.railState = previous.railState;
       }
     }
     this.selectedComponent ||= "prism";
@@ -35,6 +37,11 @@ export class GridScene {
       {
         id: "mirror",
         label: "Mirror",
+        identity: "Helios",
+        charge: "positive",
+        rail: "RAIL-A",
+        state: "active",
+        railState: "active",
         x: centerX - 82 * scale,
         y: centerY + 54 * scale,
         radius: 28 * scale,
@@ -44,6 +51,11 @@ export class GridScene {
       {
         id: "prism",
         label: "Prism",
+        identity: "Refract",
+        charge: "neutral",
+        rail: "RAIL-B",
+        state: "active",
+        railState: "active",
         x: centerX,
         y: centerY - 54 * scale,
         radius: 34 * scale,
@@ -53,6 +65,11 @@ export class GridScene {
       {
         id: "eyepiece",
         label: "Eyepiece",
+        identity: "Vesper",
+        charge: "negative",
+        rail: "RAIL-C",
+        state: "active",
+        railState: "active",
         x: centerX + 92 * scale,
         y: centerY - 54 * scale,
         radius: 26 * scale,
@@ -268,6 +285,57 @@ export class GridScene {
     this.drawComponent(context, mirror, scale, "mirror");
     this.drawComponent(context, prism, scale, "prism");
     this.drawComponent(context, eyepiece, scale, "eyepiece");
+    this.drawNodeIndicators(context, mirror, prism, eyepiece, scale);
+  }
+
+  drawNodeIndicators(context, ...components) {
+    const scale = components.pop();
+    const chargeColors = {
+      positive: "#67e8f9",
+      neutral: "#c4b5fd",
+      negative: "#fb923c",
+    };
+
+    for (const component of components) {
+      const color = chargeColors[component.charge];
+      const selected = component.id === this.selectedComponent;
+      context.save();
+      context.fillStyle = color;
+      context.strokeStyle = selected ? "#fff2d6" : color;
+      context.lineWidth = selected ? 2 : 1;
+      context.beginPath();
+      context.arc(
+        component.x + component.radius * 0.72,
+        component.y - component.radius * 0.72,
+        7 * scale,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#26170f";
+      context.font = `700 ${Math.max(8, 9 * scale)}px sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(
+        component.charge === "positive"
+          ? "+"
+          : component.charge === "negative"
+            ? "-"
+            : "0",
+        component.x + component.radius * 0.72,
+        component.y - component.radius * 0.72,
+      );
+      context.textBaseline = "alphabetic";
+      context.fillStyle = "rgba(255, 242, 214, 0.82)";
+      context.font = `${Math.max(8, 9 * scale)}px sans-serif`;
+      context.fillText(
+        `${component.identity} · ${component.rail}`,
+        component.x,
+        component.y - component.radius - 16 * scale,
+      );
+      context.restore();
+    }
   }
 
   drawComponentStalk(context, component, scale) {
@@ -743,6 +811,9 @@ export class GridScene {
 
     component.rotation = ((component.rotation + delta + 180) % 360) - 180;
     this.selectedComponent = component.id;
+    component.state =
+      Math.abs(component.rotation) > 45 ? "out-of-phase" : "active";
+    this.updateConnectedRailState(component);
     return component;
   }
 
@@ -752,7 +823,33 @@ export class GridScene {
     }
     this.selectedComponent = componentId;
     this.activeTarget = null;
-    return this.components.find((component) => component.id === componentId);
+    const component = this.components.find((item) => item.id === componentId);
+    if (component) {
+      component.state = "active";
+    }
+    return component;
+  }
+
+  updateConnectedRailState(component) {
+    const state = component.state;
+    for (const node of this.components || []) {
+      node.railState =
+        node.rail === component.rail
+          ? state
+          : node.railState || "standby";
+    }
+  }
+
+  getNodeSnapshot() {
+    return (this.components || []).map((component) => ({
+      id: component.id,
+      identity: component.identity,
+      charge: component.charge,
+      rail: component.rail,
+      state: component.state,
+      railState: component.railState || component.state,
+      rotation: component.rotation,
+    }));
   }
 
   beginComponentDrag(x, y) {
