@@ -16,7 +16,7 @@ function updateSentryStatus(snapshot) {
   const detected = snapshot.filter((sentry) => sentry.detected);
   sentryStatus.textContent = detected.length
     ? `${detected.map((sentry) => sentry.name).join(", ")} detected`
-    : "North Watch / East Watch · routes clear";
+    : "North Watch · patrol clear";
   sentryStatus.classList.toggle("is-detected", detected.length > 0);
 }
 

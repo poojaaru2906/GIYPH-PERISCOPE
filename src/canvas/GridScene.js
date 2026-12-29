@@ -47,9 +47,9 @@ export class GridScene {
     return [
       {
         id: "mirror",
-        label: "Mirror",
-        identity: "Helios",
-        charge: "positive",
+        label: "Prism A",
+        identity: "Prism A",
+        charge: "neutral",
         rail: "RAIL-A",
         state: "active",
         railState: "active",
@@ -61,29 +61,15 @@ export class GridScene {
       },
       {
         id: "prism",
-        label: "Prism",
-        identity: "Refract",
-        charge: "neutral",
+        label: "Prism B",
+        identity: "Prism B",
+        charge: "positive",
         rail: "RAIL-B",
         state: "active",
         railState: "active",
         x: centerX,
         y: centerY - 54 * scale,
         radius: 34 * scale,
-        rotation: -45,
-        surfaceAngle: 0,
-      },
-      {
-        id: "eyepiece",
-        label: "Eyepiece",
-        identity: "Vesper",
-        charge: "negative",
-        rail: "RAIL-C",
-        state: "active",
-        railState: "active",
-        x: centerX + 92 * scale,
-        y: centerY - 54 * scale,
-        radius: 26 * scale,
         rotation: -45,
         surfaceAngle: 0,
       },
@@ -109,23 +95,6 @@ export class GridScene {
         range: 145 * scale,
         halfAngle: 38,
         heading: 0,
-        detected: false,
-      },
-      {
-        id: "sentry-east",
-        name: "East Watch",
-        route: [
-          { x: 0.66, y: 0.55 },
-          { x: 0.82, y: 0.55 },
-          { x: 0.82, y: 0.63 },
-          { x: 0.66, y: 0.63 },
-        ],
-        routeIndex: 1,
-        progress: 0,
-        speed: 0.026,
-        range: 125 * scale,
-        halfAngle: 34,
-        heading: Math.PI,
         detected: false,
       },
     ];
@@ -506,18 +475,50 @@ export class GridScene {
     const scale = Math.min(1.1, Math.max(0.68, width / 1050));
     const prism = this.components?.find((component) => component.id === "prism");
     const mirror = this.components?.find((component) => component.id === "mirror");
-    const eyepiece = this.components?.find(
-      (component) => component.id === "eyepiece",
-    );
 
-    this.drawOpticalNetwork(context, mirror, prism, eyepiece, scale);
+    this.drawIntroConnection(context, mirror, prism, scale);
     this.drawComponentStalk(context, mirror, scale);
     this.drawComponentStalk(context, prism, scale);
-    this.drawComponentStalk(context, eyepiece, scale);
     this.drawComponent(context, mirror, scale, "mirror");
     this.drawComponent(context, prism, scale, "prism");
-    this.drawComponent(context, eyepiece, scale, "eyepiece");
-    this.drawNodeIndicators(context, mirror, prism, eyepiece, scale);
+    this.drawNodeIndicators(context, mirror, prism, scale);
+  }
+
+  drawIntroConnection(context, first, second, scale) {
+    if (!first || !second) {
+      return;
+    }
+    const aligned = this.isNetworkAligned();
+    context.save();
+    context.strokeStyle = aligned
+      ? "rgba(110, 240, 226, 0.92)"
+      : "rgba(255, 173, 91, 0.72)";
+    context.lineWidth = 3.2 * scale;
+    context.setLineDash(aligned ? [] : [7 * scale, 7 * scale]);
+    context.beginPath();
+    context.moveTo(first.x + first.radius, first.y);
+    context.lineTo(second.x - second.radius, second.y);
+    context.stroke();
+    context.setLineDash([]);
+    this.drawDirectionArrow(
+      context,
+      first.x + first.radius,
+      first.y,
+      second.x - second.radius,
+      second.y,
+      scale,
+    );
+    context.fillStyle = aligned
+      ? "rgba(110, 240, 226, 0.88)"
+      : "rgba(255, 173, 91, 0.88)";
+    context.font = `700 ${Math.max(9, 10 * scale)}px sans-serif`;
+    context.textAlign = "center";
+    context.fillText(
+      aligned ? "INTRO CONNECTION ALIGNED" : "ADJUST PRISM ANGLES",
+      (first.x + second.x) / 2,
+      (first.y + second.y) / 2 - 48 * scale,
+    );
+    context.restore();
   }
 
   drawNodeIndicators(context, ...components) {
@@ -826,10 +827,16 @@ export class GridScene {
     const [mirror, prism, eyepiece] = ["mirror", "prism", "eyepiece"].map(
       (id) => this.components?.find((component) => component.id === id),
     );
-    if (!mirror || !prism || !eyepiece) {
+    if (!mirror || !prism) {
       return false;
     }
-    return this.calculateOpticalPath(mirror, prism, eyepiece).aligned;
+    const firstAngle = Math.abs(mirror.rotation);
+    const secondAngle = Math.abs(prism.rotation);
+    return (
+      firstAngle <= 45 &&
+      secondAngle <= 45 &&
+      Math.abs(mirror.rotation - prism.rotation) <= 45
+    );
   }
 
   drawDirectionArrow(context, fromX, fromY, toX, toY, scale) {
@@ -984,7 +991,7 @@ export class GridScene {
   }
 
   drawAmbientDetails(context, width, height) {
-    const time = performance.now() * 0.00008;
+    const time = 0;
     context.fillStyle = "rgba(255, 224, 177, 0.42)";
     for (let i = 0; i < 18; i += 1) {
       const x = (Math.sin(i * 91.7 + time) * 0.5 + 0.5) * width;

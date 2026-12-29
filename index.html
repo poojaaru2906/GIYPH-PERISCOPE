@@ -16,24 +16,21 @@
       ></canvas>
       <header class="site-header">
         <p class="eyebrow">Glyph Periscope / Field 01</p>
-        <h1>Sandstone Courtyard</h1>
+        <h1>Introductory Courtyard</h1>
         <p class="subtitle">
-          A quiet survey of carved monuments, observation terraces, and signals
-          preserved in stone.
+          Align the two prism nodes while reading the sentry's visible patrol.
+          Desert winds are dormant.
         </p>
       </header>
-      <p class="interaction-hint">Select a marked observation point</p>
+      <p class="interaction-hint">1. Select a prism · 2. Rotate it · 3. Observe safely</p>
       <section class="component-controls" aria-label="Periscope component controls">
         <p class="component-controls__label">Periscope adjustment</p>
         <div class="component-controls__row">
           <button type="button" data-component="prism" aria-pressed="true">
-            Prism
+            Prism B
           </button>
           <button type="button" data-component="mirror" aria-pressed="false">
-            Mirror
-          </button>
-          <button type="button" data-component="eyepiece" aria-pressed="false">
-            Eyepiece
+            Prism A
           </button>
           <button type="button" data-adjust="-5" aria-label="Rotate selected component counterclockwise">
             &#8634;
@@ -46,16 +43,15 @@
           Prism selected · 0°
         </p>
         <p class="sentry-status" id="sentry-status" aria-live="polite">
-          North Watch / East Watch · routes clear
+          North Watch · patrol clear
         </p>
         <div class="node-state-list" id="node-state-list" aria-live="polite">
-          <span>Helios · RAIL-A · +</span>
-          <span>Refract · RAIL-B · 0</span>
-          <span>Vesper · RAIL-C · -</span>
+          <span>Prism A · RAIL-A · 0</span>
+          <span>Prism B · RAIL-B · +</span>
         </div>
         <div class="rail-assignment" aria-label="Node rail assignments">
           <label>
-            Helios
+            Prism A
             <select data-node-rail="mirror" aria-label="Helios rail">
               <option value="RAIL-A" selected>Rail A</option>
               <option value="RAIL-B">Rail B</option>
@@ -63,31 +59,23 @@
             </select>
           </label>
           <label>
-            Refract
+            Prism B
             <select data-node-rail="prism" aria-label="Refract rail">
               <option value="RAIL-A">Rail A</option>
               <option value="RAIL-B" selected>Rail B</option>
               <option value="RAIL-C">Rail C</option>
             </select>
           </label>
-          <label>
-            Vesper
-            <select data-node-rail="eyepiece" aria-label="Vesper rail">
-              <option value="RAIL-A">Rail A</option>
-              <option value="RAIL-B">Rail B</option>
-              <option value="RAIL-C" selected>Rail C</option>
-            </select>
-          </label>
         </div>
       </section>
       <aside class="observation-card" aria-live="polite">
-        <p class="observation-card__label">Current observation</p>
+        <p class="observation-card__label">Objective</p>
         <h2 class="observation-card__title" id="observation-title">
-          Courtyard overview
+          Align the introductory beam
         </h2>
         <p class="observation-card__copy" id="observation-copy">
-          Three monoliths stand within the eastern light. Select a marker to
-          examine its engraved record.
+          Rotate either prism until the connection turns cyan. Watch the sentry
+          route and avoid its orange detection cone.
         </p>
       </aside>
     </main>
