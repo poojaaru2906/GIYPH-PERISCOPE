@@ -24,6 +24,7 @@ export class GridScene {
       opticalPathSafe: false,
     };
     this.completedCorridors = [];
+    this.resizeSentries();
     this.advancedCorridors = [
       {
         id: "observatory-west",
@@ -441,16 +442,62 @@ export class GridScene {
     const completedCount = this.advancedCorridors.filter(
       (corridor) => corridor.completed,
     ).length;
+    const firstCorridorCompleted = completedCount >= 1;
+    const secondCorridorCompleted = completedCount >= 2;
+    if (this.advancedMode && firstCorridorCompleted && this.sentries.length === 1) {
+      const scale = Math.min(1.1, Math.max(0.68, this.width / 1050));
+      this.sentries.push({
+        id: "sentry-east",
+        name: "East Watch",
+        route: [
+          { x: 0.74, y: 0.58 },
+          { x: 0.86, y: 0.58 },
+          { x: 0.86, y: 0.66 },
+          { x: 0.74, y: 0.66 },
+        ],
+        routeIndex: 0,
+        progress: 0,
+        speed: 0.020,
+        range: 105 * scale,
+        halfAngle: 28,
+        heading: 0,
+        detected: false,
+      });
+      this.positionSentry(this.sentries[this.sentries.length - 1]);
+    }
+    if (this.wind.active && secondCorridorCompleted) {
+      this.wind.duration = 2.8;
+      this.wind.intensity = Math.min(1, this.wind.intensity + 0.08);
+    }
+    if (secondCorridorCompleted) {
+      for (const sentry of this.sentries) {
+        sentry.speed = Math.min(0.032, sentry.speed + 0.001);
+      }
+    }
     this.objective.aligned = aligned;
     this.objective.inCorridor = Boolean(activeCorridor);
     this.objective.detected = detected;
     this.objective.corridorSafe = aligned && !detected;
     this.objective.opticalPathSafe = pathSafe;
+    const safeCorridorsAvailable =
+      this.advancedCorridors.some((corridor) => {
+        const rect = this.getAdvancedCorridorRect(corridor);
+        const points = [
+          { x: rect.x, y: rect.y },
+          { x: rect.x + rect.width, y: rect.y },
+          { x: rect.x, y: rect.y + rect.height },
+          { x: rect.x + rect.width, y: rect.y + rect.height },
+        ];
+        return points.every((point) =>
+          this.sentries.every((sentry) => !this.isPointInSentryCone(point, sentry)),
+        );
+      });
     this.objective.completed =
       completedCount === this.advancedCorridors.length &&
       validRails &&
       pathSafe &&
       repositionSafe &&
+      safeCorridorsAvailable &&
       !detected;
     this.completedCorridors = this.advancedCorridors
       .filter((corridor) => corridor.completed)

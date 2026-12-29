@@ -128,7 +128,7 @@ function updateObjectiveStatus(snapshot) {
     ).length;
     objectiveStatus.textContent = snapshot.levelComplete
       ? "Advanced Observatory complete · all corridors verified"
-      : `${completed}/4 objectives complete · coordinate nodes and clear all corridors`;
+      : `${completed}/4 objectives complete · ${runtime.scene.sentries.length === 1 ? "one patrol" : "two patrols"} · ${runtime.scene.wind.active ? "gust active" : "wind calm"} · coordinate nodes and clear all corridors`;
     objectiveStatus.classList.toggle(
       "is-detected",
       snapshot.detected && !snapshot.levelComplete,
