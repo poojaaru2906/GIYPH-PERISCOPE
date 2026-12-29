@@ -13,6 +13,7 @@ export class GridScene {
         component.rotation = previous.rotation;
         component.state = previous.state;
         component.railState = previous.railState;
+        component.rail = previous.rail;
       }
     }
     this.selectedComponent ||= "prism";
@@ -299,10 +300,17 @@ export class GridScene {
     for (const component of components) {
       const color = chargeColors[component.charge];
       const selected = component.id === this.selectedComponent;
+      const conflict = this.getRailConflicts().some(
+        (nodeId) => nodeId === component.id,
+      );
       context.save();
-      context.fillStyle = color;
-      context.strokeStyle = selected ? "#fff2d6" : color;
-      context.lineWidth = selected ? 2 : 1;
+      context.fillStyle = conflict ? "#ef4444" : color;
+      context.strokeStyle = selected
+        ? "#fff2d6"
+        : conflict
+          ? "#ef4444"
+          : color;
+      context.lineWidth = selected || conflict ? 2 : 1;
       context.beginPath();
       context.arc(
         component.x + component.radius * 0.72,
@@ -334,6 +342,14 @@ export class GridScene {
         component.x,
         component.y - component.radius - 16 * scale,
       );
+      if (conflict) {
+        context.fillStyle = "#fecaca";
+        context.fillText(
+          "CHARGE CONFLICT",
+          component.x,
+          component.y - component.radius - 30 * scale,
+        );
+      }
       context.restore();
     }
   }
@@ -388,14 +404,18 @@ export class GridScene {
       prismExit,
       aligned,
     } = path;
+    const railConflicts = this.getRailConflicts();
+    const hasRailConflict = railConflicts.length > 0;
 
     context.save();
     context.lineCap = "round";
     context.lineWidth = 3.2 * scale;
-    context.strokeStyle = aligned
-      ? "rgba(110, 240, 226, 0.92)"
-      : "rgba(255, 173, 91, 0.72)";
-    context.setLineDash(aligned ? [] : [7 * scale, 7 * scale]);
+    context.strokeStyle = hasRailConflict
+      ? "rgba(239, 68, 68, 0.94)"
+      : aligned
+        ? "rgba(110, 240, 226, 0.92)"
+        : "rgba(255, 173, 91, 0.72)";
+    context.setLineDash(aligned && !hasRailConflict ? [] : [7 * scale, 7 * scale]);
 
     context.beginPath();
     context.moveTo(sourceX, sourceY);
@@ -441,13 +461,19 @@ export class GridScene {
       scale,
     );
 
-    context.fillStyle = aligned
-      ? "rgba(110, 240, 226, 0.88)"
-      : "rgba(255, 173, 91, 0.88)";
+    context.fillStyle = hasRailConflict
+      ? "rgba(254, 202, 202, 0.94)"
+      : aligned
+        ? "rgba(110, 240, 226, 0.88)"
+        : "rgba(255, 173, 91, 0.88)";
     context.font = `700 ${Math.max(9, 10 * scale)}px sans-serif`;
     context.textAlign = "center";
     context.fillText(
-      aligned ? "NETWORK ALIGNED" : "BEAM OUT OF ALIGNMENT",
+      hasRailConflict
+        ? "RAIL CHARGE CONFLICT"
+        : aligned
+          ? "NETWORK ALIGNED"
+          : "BEAM OUT OF ALIGNMENT",
       prism.x,
       prism.y - 58 * scale,
     );
@@ -838,6 +864,56 @@ export class GridScene {
           ? state
           : node.railState || "standby";
     }
+
+    getRailConflicts() {
+      const conflicts = new Set();
+      for (let index = 0; index < (this.components || []).length; index += 1) {
+        const node = this.components[index];
+        for (let otherIndex = index + 1; otherIndex < this.components.length; otherIndex += 1) {
+          const other = this.components[otherIndex];
+          if (node.rail === other.rail && node.charge === other.charge) {
+            conflicts.add(node.id);
+            conflicts.add(other.id);
+          }
+        }
+      }
+      return [...conflicts];
+    }
+
+    assignNodeRail(componentId, rail) {
+      const component = this.components?.find((item) => item.id === componentId);
+      const validRails = ["RAIL-A", "RAIL-B", "RAIL-C"];
+      if (!component || !validRails.includes(rail)) {
+        return {
+          accepted: false,
+          reason: "Invalid node or rail assignment.",
+        };
+      }
+
+      const conflictingNode = this.components.find(
+        (node) =>
+          node.id !== componentId &&
+          node.rail === rail &&
+          node.charge === component.charge,
+      );
+      if (conflictingNode) {
+        component.railState = "conflict";
+        return {
+          accepted: false,
+          reason: `${component.identity} and ${conflictingNode.identity} cannot share ${rail}.`,
+          conflictingNodeId: conflictingNode.id,
+        };
+      }
+
+      component.rail = rail;
+      component.state = "active";
+      component.railState = "active";
+      this.updateConnectedRailState(component);
+      return {
+        accepted: true,
+        reason: `${component.identity} assigned to ${rail}.`,
+      };
+    }
   }
 
   getNodeSnapshot() {
@@ -849,6 +925,7 @@ export class GridScene {
       state: component.state,
       railState: component.railState || component.state,
       rotation: component.rotation,
+      conflict: this.getRailConflicts().includes(component.id),
     }));
   }
 

@@ -195,6 +195,40 @@ h1 {
   white-space: nowrap;
 }
 
+.rail-assignment {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.rail-assignment label {
+  display: grid;
+  gap: 4px;
+  color: rgba(255, 239, 211, 0.68);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rail-assignment select {
+  width: 100%;
+  min-height: 32px;
+  border: 1px solid rgba(255, 224, 178, 0.28);
+  border-radius: 3px;
+  color: #fff1d6;
+  background: #3d261d;
+  font: inherit;
+  font-size: 11px;
+  text-transform: none;
+}
+
+.rail-assignment select:focus-visible {
+  border-color: #f3d29d;
+  outline: 2px solid rgba(243, 210, 157, 0.35);
+  outline-offset: 1px;
+}
+
 #periscope-canvas:focus-visible {
   outline: 2px solid #f3d29d;
   outline-offset: -3px;

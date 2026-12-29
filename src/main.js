@@ -23,6 +23,9 @@ const componentButtons = Array.from(
 const adjustmentButtons = Array.from(
   document.querySelectorAll("[data-adjust]"),
 );
+const railAssignments = Array.from(
+  document.querySelectorAll("[data-node-rail]"),
+);
 let pointerState = null;
 
 function updateNodeStateList() {
@@ -30,6 +33,14 @@ function updateNodeStateList() {
     return;
   }
   const nodes = runtime.scene.getNodeSnapshot();
+  for (const select of railAssignments) {
+    const node = nodes.find(
+      (item) => item.id === select.dataset.nodeRail,
+    );
+    if (node) {
+      select.value = node.rail;
+    }
+  }
   nodeStateList.replaceChildren(
     ...nodes.map((node) => {
       const item = document.createElement("span");
@@ -37,8 +48,9 @@ function updateNodeStateList() {
         `${node.identity} · ${node.rail} · ${node.charge === "positive" ? "+" : node.charge === "negative" ? "-" : "0"} · ${node.state}`;
       item.title =
         `${node.identity}: ${node.charge} charge, ${node.rail}, ${node.state}, ${Math.round(node.rotation)} degrees`;
-      item.style.color =
-        node.charge === "positive"
+      item.style.color = node.conflict
+        ? "#fecaca"
+        : node.charge === "positive"
           ? "#67e8f9"
           : node.charge === "negative"
             ? "#fb923c"
@@ -206,6 +218,26 @@ for (const button of adjustmentButtons) {
     );
     canvas.focus({ preventScroll: true });
     updateComponentStatus();
+  });
+}
+
+for (const select of railAssignments) {
+  select.addEventListener("change", () => {
+    const componentId = select.dataset.nodeRail;
+    const previousRail = runtime.scene.components.find(
+      (component) => component.id === componentId,
+    )?.rail;
+    const result = runtime.scene.assignNodeRail(componentId, select.value);
+    if (!result.accepted) {
+      select.value = previousRail;
+      select.setAttribute("aria-invalid", "true");
+      componentStatus.textContent = result.reason;
+      window.setTimeout(() => select.removeAttribute("aria-invalid"), 1200);
+    } else {
+      select.removeAttribute("aria-invalid");
+      componentStatus.textContent = result.reason;
+    }
+    updateNodeStateList();
   });
 }
 
