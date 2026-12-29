@@ -36,25 +36,28 @@ export class GridScene {
         id: "mirror",
         label: "Mirror",
         x: centerX - 82 * scale,
-        y: centerY,
+        y: centerY + 54 * scale,
         radius: 28 * scale,
-        rotation: 0,
+        rotation: 45,
+        surfaceAngle: 0,
       },
       {
         id: "prism",
         label: "Prism",
         x: centerX,
-        y: centerY,
+        y: centerY - 54 * scale,
         radius: 34 * scale,
-        rotation: 0,
+        rotation: -45,
+        surfaceAngle: 0,
       },
       {
         id: "eyepiece",
         label: "Eyepiece",
         x: centerX + 92 * scale,
-        y: centerY,
+        y: centerY - 54 * scale,
         radius: 26 * scale,
-        rotation: 0,
+        rotation: -45,
+        surfaceAngle: 0,
       },
     ];
   }
@@ -308,28 +311,15 @@ export class GridScene {
       return;
     }
 
-    const mirrorAngle = mirror.rotation * (Math.PI / 180);
-    const prismAngle = prism.rotation * (Math.PI / 180);
+    const path = this.calculateOpticalPath(mirror, prism, eyepiece);
     const sourceX = mirror.x - 76 * scale;
-    const sourceY = mirror.y + 9 * scale;
-    const mirrorOut = {
-      x: mirror.x + 34 * scale,
-      y: mirror.y + Math.sin(mirrorAngle) * 18 * scale,
-    };
-    const prismOut = {
-      x: prism.x + 34 * scale,
-      y: prism.y + Math.sin(prismAngle) * 24 * scale,
-    };
-    const eyeIn = {
-      x: eyepiece.x - 24 * scale,
-      y: eyepiece.y + Math.sin(eyepiece.rotation * (Math.PI / 180)) * 18 * scale,
-    };
-    const aligned =
-      Math.abs(mirror.rotation) <= 45 &&
-      Math.abs(prism.rotation) <= 45 &&
-      Math.abs(eyepiece.rotation) <= 45 &&
-      Math.abs(mirror.rotation - prism.rotation) <= 45 &&
-      Math.abs(prism.rotation - eyepiece.rotation) <= 45;
+    const sourceY = mirror.y;
+    const {
+      mirrorEntry,
+      prismEntry,
+      prismExit,
+      aligned,
+    } = path;
 
     context.save();
     context.lineCap = "round";
@@ -341,11 +331,11 @@ export class GridScene {
 
     context.beginPath();
     context.moveTo(sourceX, sourceY);
-    context.lineTo(mirror.x - 24 * scale, mirror.y);
-    context.moveTo(mirrorOut.x, mirrorOut.y);
-    context.lineTo(prism.x - 34 * scale, prism.y);
-    context.moveTo(prismOut.x, prismOut.y);
-    context.lineTo(eyeIn.x, eyeIn.y);
+    context.lineTo(mirrorEntry.x, mirrorEntry.y);
+    context.moveTo(mirrorEntry.x, mirrorEntry.y);
+    context.lineTo(prismEntry.x, prismEntry.y);
+    context.moveTo(prismEntry.x, prismEntry.y);
+    context.lineTo(prismExit.x, prismExit.y);
     context.stroke();
     context.setLineDash([]);
 
@@ -362,24 +352,24 @@ export class GridScene {
       context,
       sourceX,
       sourceY,
-      mirror.x - 24 * scale,
-      mirror.y,
+      mirrorEntry.x,
+      mirrorEntry.y,
       scale,
     );
     this.drawDirectionArrow(
       context,
-      mirrorOut.x,
-      mirrorOut.y,
-      prism.x - 34 * scale,
-      prism.y,
+      mirrorEntry.x,
+      mirrorEntry.y,
+      prismEntry.x,
+      prismEntry.y,
       scale,
     );
     this.drawDirectionArrow(
       context,
-      prismOut.x,
-      prismOut.y,
-      eyeIn.x,
-      eyeIn.y,
+      prismEntry.x,
+      prismEntry.y,
+      prismExit.x,
+      prismExit.y,
       scale,
     );
 
@@ -396,6 +386,117 @@ export class GridScene {
     context.restore();
   }
 
+  calculateOpticalPath(mirror, prism, eyepiece) {
+    const mirrorEntry = { x: mirror.x - mirror.radius, y: mirror.y };
+    const mirrorDirection = this.reflectDirection(
+      { x: 1, y: 0 },
+      mirror.rotation + mirror.surfaceAngle,
+    );
+    const mirrorHit = this.rayCircleIntersection(
+      mirrorEntry,
+      mirrorDirection,
+      prism,
+    );
+    const prismEntry = mirrorHit ?? this.rayBoundaryPoint(
+      mirrorEntry,
+      mirrorDirection,
+    );
+    const prismDirection = this.reflectDirection(
+      mirrorDirection,
+      prism.rotation + prism.surfaceAngle,
+    );
+    const prismHit = this.rayCircleIntersection(
+      prismEntry,
+      prismDirection,
+      eyepiece,
+    );
+    const prismExit = prismHit ?? this.rayBoundaryPoint(
+      prismEntry,
+      prismDirection,
+    );
+    const incomingAngle = (Math.atan2(prismDirection.y, prismDirection.x) * 180) / Math.PI;
+    const eyeAccepted =
+      prismHit !== null &&
+      Math.abs(this.normalizeAngle(incomingAngle - eyepiece.rotation)) <= 45;
+    return {
+      mirrorEntry,
+      prismEntry,
+      prismExit,
+      aligned: Boolean(mirrorHit && prismHit && eyeAccepted),
+    };
+  }
+
+  reflectDirection(direction, surfaceAngleDegrees) {
+    const angle = (surfaceAngleDegrees * Math.PI) / 180;
+    const normal = { x: -Math.sin(angle), y: Math.cos(angle) };
+    const dot = direction.x * normal.x + direction.y * normal.y;
+    return {
+      x: direction.x - 2 * dot * normal.x,
+      y: direction.y - 2 * dot * normal.y,
+    };
+  }
+
+  rayCircleIntersection(origin, direction, component) {
+    const offsetX = origin.x - component.x;
+    const offsetY = origin.y - component.y;
+    const b = 2 * (offsetX * direction.x + offsetY * direction.y);
+    const c =
+      offsetX * offsetX +
+      offsetY * offsetY -
+      component.radius * component.radius;
+    const discriminant = b * b - 4 * c;
+    if (discriminant < 0) {
+      return null;
+    }
+    const root = Math.sqrt(discriminant);
+    const distances = [(-b - root) / 2, (-b + root) / 2].filter(
+      (distance) => distance > 0.1,
+    );
+    const distance = Math.min(...distances);
+    if (!Number.isFinite(distance)) {
+      return null;
+    }
+    return {
+      x: origin.x + direction.x * distance,
+      y: origin.y + direction.y * distance,
+    };
+  }
+
+  rayBoundaryDistance(origin, direction, width, height) {
+    const distances = [];
+    if (direction.x > 0) {
+      distances.push((width - origin.x) / direction.x);
+    } else if (direction.x < 0) {
+      distances.push(-origin.x / direction.x);
+    }
+    if (direction.y > 0) {
+      distances.push((height - origin.y) / direction.y);
+    } else if (direction.y < 0) {
+      distances.push(-origin.y / direction.y);
+    }
+    return Math.max(
+      1,
+      Math.min(...distances.filter((distance) => distance > 0)),
+    );
+  }
+
+  rayBoundaryPoint(origin, direction) {
+    const distance = this.rayBoundaryDistance(
+      origin,
+      direction,
+      this.width,
+      this.height,
+    );
+    return {
+      x: origin.x + direction.x * distance,
+      y: origin.y + direction.y * distance,
+    };
+  }
+
+  normalizeAngle(angle) {
+    return ((angle + 180) % 360) - 180;
+  }
+
   isNetworkAligned() {
     const [mirror, prism, eyepiece] = ["mirror", "prism", "eyepiece"].map(
       (id) => this.components?.find((component) => component.id === id),
@@ -403,13 +504,7 @@ export class GridScene {
     if (!mirror || !prism || !eyepiece) {
       return false;
     }
-    return (
-      Math.abs(mirror.rotation) <= 45 &&
-      Math.abs(prism.rotation) <= 45 &&
-      Math.abs(eyepiece.rotation) <= 45 &&
-      Math.abs(mirror.rotation - prism.rotation) <= 45 &&
-      Math.abs(prism.rotation - eyepiece.rotation) <= 45
-    );
+    return this.calculateOpticalPath(mirror, prism, eyepiece).aligned;
   }
 
   drawDirectionArrow(context, fromX, fromY, toX, toY, scale) {
