@@ -23,6 +23,36 @@ const levelTwoButton = document.querySelector("#level-two");
 const levelTwoLock = document.querySelector("#level-two-lock");
 let scene;
 
+function bindComponentButton(button) {
+  button.addEventListener("click", () => {
+    runtime.scene.selectComponent(button.dataset.component);
+    canvas.focus({ preventScroll: true });
+    updateComponentStatus();
+  });
+  componentButtons.push(button);
+}
+
+function bindRailSelect(select) {
+  select.addEventListener("change", () => {
+    const componentId = select.dataset.nodeRail;
+    const previousRail = runtime.scene.components.find(
+      (component) => component.id === componentId,
+    )?.rail;
+    const result = runtime.scene.assignNodeRail(componentId, select.value);
+    if (!result.accepted) {
+      select.value = previousRail;
+      select.setAttribute("aria-invalid", "true");
+      componentStatus.textContent = result.reason;
+      window.setTimeout(() => select.removeAttribute("aria-invalid"), 1200);
+    } else {
+      select.removeAttribute("aria-invalid");
+      componentStatus.textContent = result.reason;
+    }
+    updateNodeStateList();
+  });
+  railAssignments.push(select);
+}
+
 function updateLevelAccess(savedProgress) {
   const unlocked = Boolean(savedProgress);
   if (levelTwoButton) {
@@ -152,6 +182,68 @@ levelTwoButton?.addEventListener("click", (event) => {
       "Level 2 remains locked · complete every Level 1 objective";
     return;
   }
+  runtime.scene.enableAdvancedMode();
+  runtime.resize();
+  document.querySelector("h1").textContent = "Advanced Observatory";
+  document.querySelector(".subtitle").textContent =
+    "Coordinate four prism stalks and charged nodes across interconnected rails.";
+  document.querySelector(".interaction-hint").textContent =
+    "Select any prism · rotate the stalk · protect every optical branch";
+  document.querySelector(".component-controls__label").textContent =
+    "Observatory adjustment";
+  levelTwoLock.textContent = "Level 2 active";
+  levelTwoButton.setAttribute("aria-current", "page");
+
+  const componentRow = document.querySelector(".component-controls__row");
+  componentRow.classList.add("is-advanced");
+  const existingAdvancedButtons = componentRow.querySelectorAll(
+    "[data-component]",
+  );
+  if (existingAdvancedButtons.length === 2) {
+    for (const [id, label] of [
+      ["prism-c", "Prism C"],
+      ["prism-d", "Prism D"],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.component = id;
+      button.setAttribute("aria-pressed", "false");
+      button.textContent = label;
+      componentRow.insertBefore(button, componentRow.querySelector("[data-adjust]"));
+      bindComponentButton(button);
+    }
+  }
+
+  const railContainer = document.querySelector(".rail-assignment");
+  railContainer.classList.add("is-advanced");
+  if (railContainer.children.length === 2) {
+    for (const [id, label] of [
+      ["prism-c", "Prism C"],
+      ["prism-d", "Prism D"],
+    ]) {
+      const field = document.createElement("label");
+      field.append(document.createTextNode(label));
+      const select = document.createElement("select");
+      select.dataset.nodeRail = id;
+      select.setAttribute("aria-label", `${label} rail`);
+      for (const rail of ["RAIL-A", "RAIL-B", "RAIL-C", "RAIL-D"]) {
+        const option = document.createElement("option");
+        option.value = rail;
+        option.textContent = rail.replace("-", " ");
+        option.selected =
+          rail === (id === "prism-c" ? "RAIL-C" : "RAIL-D");
+        select.append(option);
+      }
+      field.append(select);
+      railContainer.append(field);
+      bindRailSelect(select);
+    }
+  }
+
+  document.querySelector('[data-component="mirror"]').textContent = "Prism A";
+  document.querySelector('[data-component="prism"]').textContent = "Prism B";
+  updateComponentStatus();
+  updateNodeStateList();
   levelTwoLock.textContent = "Level 2 is available";
 });
 

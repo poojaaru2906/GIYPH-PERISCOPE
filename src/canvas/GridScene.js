@@ -4,6 +4,7 @@ export class GridScene {
     this.onObjectiveStateChange = onObjectiveStateChange;
     this.sentries = [];
     this.observerPosition = null;
+    this.advancedMode = false;
     this.objective = {
       aligned: false,
       inCorridor: false,
@@ -63,6 +64,66 @@ export class GridScene {
     const scale = Math.min(1.1, Math.max(0.68, width / 1050));
     const centerX = width * 0.54;
     const centerY = height * 0.34;
+    if (this.advancedMode) {
+      return [
+        {
+          id: "mirror",
+          label: "Prism A",
+          identity: "Aster",
+          charge: "positive",
+          rail: "RAIL-A",
+          state: "active",
+          railState: "active",
+          x: centerX - 170 * scale,
+          y: centerY - 45 * scale,
+          radius: 26 * scale,
+          rotation: 18,
+          surfaceAngle: 0,
+        },
+        {
+          id: "prism",
+          label: "Prism B",
+          identity: "Boreal",
+          charge: "negative",
+          rail: "RAIL-B",
+          state: "active",
+          railState: "active",
+          x: centerX - 55 * scale,
+          y: centerY - 105 * scale,
+          radius: 30 * scale,
+          rotation: -24,
+          surfaceAngle: 0,
+        },
+        {
+          id: "prism-c",
+          label: "Prism C",
+          identity: "Cinder",
+          charge: "neutral",
+          rail: "RAIL-C",
+          state: "active",
+          railState: "active",
+          x: centerX + 70 * scale,
+          y: centerY - 45 * scale,
+          radius: 30 * scale,
+          rotation: 12,
+          surfaceAngle: 0,
+        },
+        {
+          id: "prism-d",
+          label: "Prism D",
+          identity: "Dawn",
+          charge: "positive",
+          rail: "RAIL-D",
+          state: "active",
+          railState: "active",
+          x: centerX + 175 * scale,
+          y: centerY + 28 * scale,
+          radius: 26 * scale,
+          rotation: -18,
+          surfaceAngle: 0,
+        },
+      ];
+    }
     return [
       {
         id: "mirror",
@@ -646,6 +707,10 @@ export class GridScene {
 
   drawPeriscope(context, width, height) {
     const scale = Math.min(1.1, Math.max(0.68, width / 1050));
+    if (this.advancedMode) {
+      this.drawAdvancedObservatory(context, scale);
+      return;
+    }
     const prism = this.components?.find((component) => component.id === "prism");
     const mirror = this.components?.find((component) => component.id === "mirror");
 
@@ -655,6 +720,76 @@ export class GridScene {
     this.drawComponent(context, mirror, scale, "mirror");
     this.drawComponent(context, prism, scale, "prism");
     this.drawNodeIndicators(context, mirror, prism, scale);
+  }
+
+  drawAdvancedObservatory(context, scale) {
+    const nodes = this.components || [];
+    const chargeColors = {
+      positive: "#67e8f9",
+      negative: "#fb923c",
+      neutral: "#c4b5fd",
+    };
+
+    context.save();
+    context.lineWidth = 3 * scale;
+    context.lineCap = "round";
+    for (let index = 0; index < nodes.length - 1; index += 1) {
+      const from = nodes[index];
+      const to = nodes[index + 1];
+      const direction = this.reflectDirection(
+        { x: 1, y: 0 },
+        (from.rotation + to.rotation) / 2,
+      );
+      const end = {
+        x: to.x - to.radius,
+        y: to.y + direction.y * 22 * scale,
+      };
+      context.strokeStyle = chargeColors[from.charge];
+      context.setLineDash([10 * scale, 6 * scale]);
+      context.beginPath();
+      context.moveTo(from.x + from.radius, from.y);
+      context.lineTo(end.x, end.y);
+      context.stroke();
+      context.setLineDash([]);
+      this.drawDirectionArrow(
+        context,
+        from.x + from.radius,
+        from.y,
+        end.x,
+        end.y,
+        scale,
+      );
+    }
+    context.restore();
+
+    for (const node of nodes) {
+      this.drawComponentStalk(context, node, scale);
+      this.drawComponent(context, node, scale, "prism");
+    }
+    this.drawNodeIndicators(context, ...nodes, scale);
+
+    context.save();
+    context.fillStyle = "rgba(224, 253, 249, 0.82)";
+    context.font = `700 ${Math.max(10, 11 * scale)}px sans-serif`;
+    context.textAlign = "center";
+    context.fillText(
+      "ADVANCED OBSERVATORY · INTERCONNECTED RAILS",
+      this.width * 0.54,
+      this.height * 0.19,
+    );
+    context.restore();
+  }
+
+  enableAdvancedMode() {
+    this.advancedMode = true;
+    this.components = this.createComponents(this.width, this.height);
+    this.selectedComponent = "mirror";
+  }
+
+  enableIntroMode() {
+    this.advancedMode = false;
+    this.components = this.createComponents(this.width, this.height);
+    this.selectedComponent = "prism";
   }
 
   drawIntroConnection(context, first, second, scale) {
@@ -1449,7 +1584,7 @@ export class GridScene {
 
     assignNodeRail(componentId, rail) {
       const component = this.components?.find((item) => item.id === componentId);
-      const validRails = ["RAIL-A", "RAIL-B", "RAIL-C"];
+      const validRails = ["RAIL-A", "RAIL-B", "RAIL-C", "RAIL-D"];
       if (!component || !validRails.includes(rail)) {
         return {
           accepted: false,
