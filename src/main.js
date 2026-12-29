@@ -35,8 +35,9 @@ function updateObjectiveStatus(snapshot) {
     objectiveStatus.textContent =
       `Safe corridor · hold position ${Math.round(snapshot.corridorDwell * 10) / 10}s / 1.5s`;
   } else if (snapshot.aligned) {
-    objectiveStatus.textContent =
-      "Beam aligned · move to the marked lower courtyard corridor";
+    objectiveStatus.textContent = snapshot.corridorSafe
+      ? "Beam clears the sentry · move to the highlighted lower corridor"
+      : "Beam aligned · corridor blocked; adjust reflected paths";
   } else {
     objectiveStatus.textContent =
       "Rotate both prism stalks until the optical connection is cyan";

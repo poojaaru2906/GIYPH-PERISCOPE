@@ -10,6 +10,8 @@ export class GridScene {
       detected: false,
       corridorDwell: 0,
       completed: false,
+      corridorSafe: false,
+      opticalPathSafe: false,
     };
   }
 
@@ -66,7 +68,7 @@ export class GridScene {
         x: centerX - 82 * scale,
         y: centerY,
         radius: 28 * scale,
-        rotation: 45,
+        rotation: 0,
         surfaceAngle: 0,
       },
       {
@@ -78,7 +80,7 @@ export class GridScene {
         state: "active",
         railState: "active",
         x: centerX,
-        y: centerY,
+        y: centerY + 54 * scale,
         radius: 34 * scale,
         rotation: -45,
         surfaceAngle: 0,
@@ -197,7 +199,11 @@ export class GridScene {
   updateObjective(deltaTime) {
     const corridor = this.getSafeCorridor();
     const observer = this.observerPosition;
-    const aligned = this.isNetworkAligned();
+    const opticalPath = this.calculateIntroOpticalPath();
+    const opticalPathSafe = this.isOpticalPathSafe(opticalPath);
+    const aligned = opticalPath.aligned;
+    const corridorSafe =
+      opticalPathSafe && this.isCorridorSafeFromSentries(corridor);
     const inCorridor = Boolean(
       observer &&
         observer.x >= corridor.x &&
@@ -209,7 +215,7 @@ export class GridScene {
     const previous = { ...this.objective };
     const previousDwellTenths = Math.floor(previous.corridorDwell * 10);
 
-    if (aligned && inCorridor && !detected) {
+    if (aligned && corridorSafe && inCorridor && !detected) {
       this.objective.corridorDwell += Math.min(
         0.05,
         Math.max(0, deltaTime / 1000),
@@ -225,14 +231,22 @@ export class GridScene {
     this.objective.aligned = aligned;
     this.objective.inCorridor = inCorridor;
     this.objective.detected = detected;
+    this.objective.corridorSafe = corridorSafe;
+    this.objective.opticalPathSafe = opticalPathSafe;
     this.objective.completed =
       this.objective.completed ||
-      (aligned && inCorridor && !detected && this.objective.corridorDwell >= 1.5);
+      (aligned &&
+        corridorSafe &&
+        inCorridor &&
+        !detected &&
+        this.objective.corridorDwell >= 1.5);
 
     if (
       previous.aligned !== this.objective.aligned ||
       previous.inCorridor !== this.objective.inCorridor ||
       previous.detected !== this.objective.detected ||
+      previous.corridorSafe !== this.objective.corridorSafe ||
+      previous.opticalPathSafe !== this.objective.opticalPathSafe ||
       previous.completed !== this.objective.completed ||
       (this.objective.inCorridor &&
         Math.floor(this.objective.corridorDwell * 10) !==
@@ -251,14 +265,22 @@ export class GridScene {
 
   drawSafeCorridor(context) {
     const corridor = this.getSafeCorridor();
-    const active = this.objective.inCorridor && !this.objective.detected;
+    const active =
+      this.objective.corridorSafe &&
+      this.objective.inCorridor &&
+      !this.objective.detected;
+    const ready = this.objective.corridorSafe;
     context.save();
     context.fillStyle = active
-      ? "rgba(110, 240, 226, 0.16)"
-      : "rgba(110, 240, 226, 0.07)";
+      ? "rgba(110, 240, 226, 0.22)"
+      : ready
+        ? "rgba(110, 240, 226, 0.11)"
+        : "rgba(239, 68, 68, 0.08)";
     context.strokeStyle = active
-      ? "rgba(110, 240, 226, 0.86)"
-      : "rgba(110, 240, 226, 0.42)";
+      ? "rgba(110, 240, 226, 0.96)"
+      : ready
+        ? "rgba(110, 240, 226, 0.58)"
+        : "rgba(239, 68, 68, 0.62)";
     context.lineWidth = active ? 2 : 1.5;
     context.setLineDash([10, 7]);
     context.fillRect(corridor.x, corridor.y, corridor.width, corridor.height);
@@ -270,7 +292,11 @@ export class GridScene {
     context.font = "700 11px sans-serif";
     context.textAlign = "center";
     context.fillText(
-      active ? "SAFE CORRIDOR · HOLD" : "DISCOVER SAFE CORRIDOR",
+      active
+        ? "SAFE CORRIDOR · HOLD"
+        : ready
+          ? "SAFE CORRIDOR · OPTICAL PATH CLEAR"
+          : "CORRIDOR OCCLUDED · ADJUST PRISMS",
       corridor.x + corridor.width / 2,
       corridor.y + corridor.height / 2,
     );
@@ -590,37 +616,205 @@ export class GridScene {
     if (!first || !second) {
       return;
     }
-    const aligned = this.isNetworkAligned();
+    const opticalPath = this.calculateIntroOpticalPath();
+    const aligned = opticalPath.aligned;
+    const pathSafe = this.isOpticalPathSafe(opticalPath);
     context.save();
-    context.strokeStyle = aligned
+    context.strokeStyle = pathSafe
       ? "rgba(110, 240, 226, 0.92)"
-      : "rgba(255, 173, 91, 0.72)";
+      : aligned
+        ? "rgba(239, 68, 68, 0.92)"
+        : "rgba(255, 173, 91, 0.72)";
     context.lineWidth = 3.2 * scale;
-    context.setLineDash(aligned ? [] : [7 * scale, 7 * scale]);
+    context.setLineDash(pathSafe ? [] : [7 * scale, 7 * scale]);
     context.beginPath();
-    context.moveTo(first.x + first.radius, first.y);
-    context.lineTo(second.x - second.radius, second.y);
+    context.moveTo(opticalPath.source.x, opticalPath.source.y);
+    context.lineTo(opticalPath.mirrorHit.x, opticalPath.mirrorHit.y);
+    context.moveTo(opticalPath.mirrorHit.x, opticalPath.mirrorHit.y);
+    context.lineTo(opticalPath.prismHit.x, opticalPath.prismHit.y);
+    context.moveTo(opticalPath.prismHit.x, opticalPath.prismHit.y);
+    context.lineTo(opticalPath.exit.x, opticalPath.exit.y);
     context.stroke();
     context.setLineDash([]);
     this.drawDirectionArrow(
       context,
-      first.x + first.radius,
-      first.y,
-      second.x - second.radius,
-      second.y,
+      opticalPath.source.x,
+      opticalPath.source.y,
+      opticalPath.mirrorHit.x,
+      opticalPath.mirrorHit.y,
       scale,
     );
-    context.fillStyle = aligned
+    this.drawDirectionArrow(
+      context,
+      opticalPath.mirrorHit.x,
+      opticalPath.mirrorHit.y,
+      opticalPath.prismHit.x,
+      opticalPath.prismHit.y,
+      scale,
+    );
+    this.drawDirectionArrow(
+      context,
+      opticalPath.prismHit.x,
+      opticalPath.prismHit.y,
+      opticalPath.exit.x,
+      opticalPath.exit.y,
+      scale,
+    );
+    context.fillStyle = pathSafe
       ? "rgba(110, 240, 226, 0.88)"
-      : "rgba(255, 173, 91, 0.88)";
+      : aligned
+        ? "rgba(254, 202, 202, 0.94)"
+        : "rgba(255, 173, 91, 0.88)";
     context.font = `700 ${Math.max(9, 10 * scale)}px sans-serif`;
     context.textAlign = "center";
     context.fillText(
-      aligned ? "INTRO CONNECTION ALIGNED" : "ADJUST PRISM ANGLES",
+      pathSafe
+        ? "OPTICAL PATH CLEARS SENTRY"
+        : aligned
+          ? "PATH BLOCKED BY SENTRY"
+          : "ADJUST BOTH PRISM ANGLES",
       (first.x + second.x) / 2,
       (first.y + second.y) / 2 - 48 * scale,
     );
     context.restore();
+  }
+
+  calculateIntroOpticalPath() {
+    const mirror = this.components?.find((component) => component.id === "mirror");
+    const prism = this.components?.find((component) => component.id === "prism");
+    if (!mirror || !prism) {
+      return {
+        aligned: false,
+        source: { x: 0, y: 0 },
+        mirrorHit: { x: 0, y: 0 },
+        prismHit: { x: 0, y: 0 },
+        exit: { x: 0, y: 0 },
+        segments: [],
+      };
+    }
+
+    const source = { x: mirror.x - mirror.radius, y: mirror.y };
+    const mirrorEntry = { x: mirror.x - mirror.radius, y: mirror.y };
+    const incoming = { x: 1, y: 0 };
+    const mirrorDirection = this.reflectDirection(
+      incoming,
+      mirror.rotation,
+    );
+    const prismHit = this.rayCircleIntersection(
+      mirrorEntry,
+      mirrorDirection,
+      prism,
+    );
+    const prismEntry = prismHit ?? this.rayBoundaryPoint(
+      mirrorEntry,
+      mirrorDirection,
+    );
+    const prismDirection = prismHit
+      ? this.reflectDirection(mirrorDirection, prism.rotation)
+      : mirrorDirection;
+    const exit = prismHit
+      ? this.rayBoundaryPoint(prismEntry, prismDirection)
+      : prismEntry;
+    const segments = [
+      { from: source, to: mirrorEntry },
+      { from: mirrorEntry, to: prismEntry },
+      { from: prismEntry, to: exit },
+    ];
+    const mirrorAngleError = Math.abs(this.normalizeAngle(mirror.rotation - 17));
+    const prismAngleError = Math.abs(this.normalizeAngle(prism.rotation - 17));
+    return {
+      aligned:
+        Boolean(prismHit) &&
+        mirrorAngleError <= 8 &&
+        prismAngleError <= 8,
+      source,
+      mirrorEntry,
+      mirrorHit: mirrorEntry,
+      prismHit: prismEntry,
+      exit,
+      segments,
+    };
+  }
+
+  isOpticalPathSafe(path) {
+    if (!path.aligned) {
+      return false;
+    }
+    return path.segments.every((segment) =>
+      this.sentries.every(
+        (sentry) =>
+          !this.segmentIntersectsSentryCone(segment.from, segment.to, sentry),
+      ),
+    );
+  }
+
+  isCorridorSafeFromSentries(corridor) {
+    const points = [
+      { x: corridor.x, y: corridor.y },
+      { x: corridor.x + corridor.width, y: corridor.y },
+      { x: corridor.x, y: corridor.y + corridor.height },
+      { x: corridor.x + corridor.width, y: corridor.y + corridor.height },
+      {
+        x: corridor.x + corridor.width / 2,
+        y: corridor.y + corridor.height / 2,
+      },
+    ];
+    return this.sentries.every((sentry) =>
+      points.every((point) => !this.isPointInSentryCone(point, sentry)),
+    );
+  }
+
+  isPointInSentryCone(point, sentry) {
+    const dx = point.x - sentry.x;
+    const dy = point.y - sentry.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > sentry.range) {
+      return false;
+    }
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    return (
+      Math.abs(this.normalizeAngle(angle - (sentry.heading * 180) / Math.PI)) <=
+      sentry.halfAngle
+    );
+  }
+
+  segmentIntersectsSentryCone(from, to, sentry) {
+    const direction = {
+      x: Math.cos(sentry.heading),
+      y: Math.sin(sentry.heading),
+    };
+    const side = { x: -direction.y, y: direction.x };
+    const coneLength = sentry.range;
+    const coneHalfWidth =
+      Math.tan((sentry.halfAngle * Math.PI) / 180) * coneLength;
+    const endCenter = {
+      x: sentry.x + direction.x * coneLength,
+      y: sentry.y + direction.y * coneLength,
+    };
+    const left = {
+      x: endCenter.x + side.x * coneHalfWidth,
+      y: endCenter.y + side.y * coneHalfWidth,
+    };
+    const right = {
+      x: endCenter.x - side.x * coneHalfWidth,
+      y: endCenter.y - side.y * coneHalfWidth,
+    };
+    const sentryPoint = { x: sentry.x, y: sentry.y };
+    return (
+      this.isPointInSentryCone(from, sentry) ||
+      this.isPointInSentryCone(to, sentry) ||
+      this.segmentIntersectsSegment(from, to, sentryPoint, left) ||
+      this.segmentIntersectsSegment(from, to, sentryPoint, right) ||
+      this.segmentIntersectsSegment(from, to, left, right)
+    );
+  }
+
+  segmentIntersectsSegment(a, b, c, d) {
+    const cross = (p, q, r) =>
+      (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const denominator = cross(a, b, c) * cross(a, b, d);
+    const reverseDenominator = cross(c, d, a) * cross(c, d, b);
+    return denominator <= 0 && reverseDenominator <= 0;
   }
 
   drawNodeIndicators(context, ...components) {
@@ -926,19 +1120,7 @@ export class GridScene {
   }
 
   isNetworkAligned() {
-    const [mirror, prism, eyepiece] = ["mirror", "prism", "eyepiece"].map(
-      (id) => this.components?.find((component) => component.id === id),
-    );
-    if (!mirror || !prism) {
-      return false;
-    }
-    const firstAngle = Math.abs(mirror.rotation);
-    const secondAngle = Math.abs(prism.rotation);
-    return (
-      firstAngle <= 45 &&
-      secondAngle <= 45 &&
-      Math.abs(mirror.rotation - prism.rotation) <= 45
-    );
+    return this.calculateIntroOpticalPath().aligned;
   }
 
   drawDirectionArrow(context, fromX, fromY, toX, toY, scale) {
