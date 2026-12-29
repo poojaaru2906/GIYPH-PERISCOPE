@@ -22,7 +22,74 @@ const victoryClose = document.querySelector("#victory-close");
 const levelTwoButton = document.querySelector("#level-two");
 const levelTwoLock = document.querySelector("#level-two-lock");
 const repositionButton = document.querySelector("#reposition-prisms");
+const telemetryAngles = document.querySelector("#telemetry-angles");
+const telemetryNodes = document.querySelector("#telemetry-nodes");
+const telemetryWind = document.querySelector("#telemetry-wind");
+const telemetrySentries = document.querySelector("#telemetry-sentries");
+const telemetryCorridors = document.querySelector("#telemetry-corridors");
+const telemetryObjectives = document.querySelector("#telemetry-objectives");
 let scene;
+
+function updateTelemetry() {
+  if (!runtime.scene) {
+    return;
+  }
+  const nodes = runtime.scene.components || [];
+  const sentries = runtime.scene.sentries || [];
+  const corridors = runtime.scene.advancedMode
+    ? runtime.scene.advancedCorridors
+    : [];
+  const objectives = runtime.scene.levelObjectives || [];
+  const completedObjectives = objectives.filter(
+    (objective) => objective.completed,
+  ).length;
+  const discoveredCorridors = corridors.filter(
+    (corridor) => corridor.discovered,
+  ).length;
+  const completedCorridors = corridors.filter(
+    (corridor) => corridor.completed,
+  ).length;
+
+  if (telemetryAngles) {
+    telemetryAngles.textContent = nodes
+      .map(
+        (node) =>
+          `${node.label} ${Math.round(node.rotation)}°`,
+      )
+      .join(" · ");
+  }
+  if (telemetryNodes) {
+    telemetryNodes.textContent = nodes
+      .map(
+        (node) =>
+          `${node.identity}: ${node.charge} · ${node.rail} · ${node.state}`,
+      )
+      .join(" · ");
+  }
+  if (telemetryWind) {
+    telemetryWind.textContent = runtime.scene.wind.active
+      ? `Gust · ${Math.round(runtime.scene.wind.intensity * 100)}%`
+      : "Calm · 0%";
+  }
+  if (telemetrySentries) {
+    telemetrySentries.textContent = sentries
+      .map((sentry) => {
+        const x = Math.round(sentry.x);
+        const y = Math.round(sentry.y);
+        return `${sentry.name} ${x},${y}${sentry.detected ? " · DETECTED" : ""}`;
+      })
+      .join(" · ");
+  }
+  if (telemetryCorridors) {
+    telemetryCorridors.textContent = runtime.scene.advancedMode
+      ? `${discoveredCorridors} discovered · ${completedCorridors} complete`
+      : "Intro corridor ready";
+  }
+  if (telemetryObjectives) {
+    telemetryObjectives.textContent =
+      `${completedObjectives}/${objectives.length} complete`;
+  }
+}
 
 repositionButton?.addEventListener("click", () => {
   const repositioned = runtime.scene.repositionPrisms();
@@ -227,6 +294,10 @@ if (savedProgress && victoryScreen) {
   victoryScreen.hidden = false;
   canvas.setAttribute("aria-disabled", "true");
 }
+
+updateTelemetry();
+
+window.setInterval(updateTelemetry, 250);
 
 levelTwoButton?.addEventListener("click", (event) => {
   preventLockedLevelTwoNavigation(event);

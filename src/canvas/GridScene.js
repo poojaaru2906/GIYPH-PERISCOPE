@@ -604,6 +604,20 @@ export class GridScene {
         rect.x + rect.width / 2,
         rect.y + rect.height / 2,
       );
+      context.fillStyle = corridor.completed
+        ? "#99f6e4"
+        : corridor.discovered
+          ? "#fff2d6"
+          : "#d9ad75";
+      context.beginPath();
+      context.arc(
+        rect.x + 10,
+        rect.y + 10,
+        corridor.completed ? 5 : 4,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
     }
     context.restore();
   }

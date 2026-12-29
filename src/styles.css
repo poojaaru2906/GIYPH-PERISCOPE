@@ -122,6 +122,56 @@ h1 {
   pointer-events: none;
 }
 
+.game-telemetry {
+  position: absolute;
+  z-index: 2;
+  top: clamp(150px, 23vh, 230px);
+  left: clamp(18px, 4vw, 64px);
+  width: min(350px, calc(100vw - 36px));
+  padding: 13px 15px;
+  border: 1px solid rgba(255, 224, 178, 0.22);
+  border-radius: 4px;
+  background: rgba(38, 22, 15, 0.74);
+  box-shadow: 0 12px 30px rgba(20, 10, 7, 0.22);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.game-telemetry__title {
+  margin: 0 0 9px;
+  color: #d9ad75;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.game-telemetry__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.game-telemetry__grid div {
+  min-width: 0;
+}
+
+.game-telemetry dt {
+  color: rgba(255, 239, 211, 0.52);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-telemetry dd {
+  margin: 3px 0 0;
+  color: rgba(255, 242, 214, 0.88);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .level-navigation {
   position: absolute;
   z-index: 3;
@@ -394,6 +444,12 @@ h1 {
   .component-controls__row.is-advanced,
   .rail-assignment.is-advanced {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game-telemetry {
+    top: 250px;
+    left: 18px;
+    width: calc(100vw - 36px);
   }
 
   .level-navigation {
